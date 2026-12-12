@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { normalizeContext, type TripCtx } from './context';
 import { setLanguage, t } from './i18n';
+import { MemberSidebar } from './views/MemberSidebar';
 
 export function App() {
   const [ctx, setCtx] = useState<TripCtx | null>(null);
@@ -18,11 +19,17 @@ export function App() {
   );
 
   if (!ctx || ctx.tripId === null) return <p class="trek-muted">{t('common.loading')}</p>;
+  return <TripShell key={ctx.tripId} ctx={ctx} />;
+}
+
+function TripShell({ ctx }: { ctx: TripCtx }) {
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Task 7 bumps this after an assignment so the sidebar re-fetches.
+  const [refreshToken] = useState(0);
+
   return (
-    <div key={ctx.tripId} class="trek-cluster" style="align-items:flex-start;gap:16px;padding:16px">
-      <aside class="trek-glass trek-stack" style="padding:12px;min-width:200px">
-        <h2 class="trek-title">{t('sidebar.title')}</h2>
-      </aside>
+    <div class="trek-cluster" style="align-items:flex-start;gap:16px;padding:16px">
+      <MemberSidebar ctx={ctx} selectedId={selectedId} onSelect={setSelectedId} refreshToken={refreshToken} />
       <main style="flex:1;min-width:0" />
     </div>
   );

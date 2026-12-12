@@ -17,6 +17,10 @@ export interface TrekHostContext {
 export interface TrekBridge {
   onContext(cb: (ctx: TrekHostContext) => void): () => void;
   invoke(sub: string, opts?: { method?: string; body?: unknown }): Promise<unknown>;
+  session: {
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown): Promise<unknown>;
+  };
 }
 
 declare global {
