@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "test": "vitest run",
     "lint": "eslint .",
+    "sync-shared": "node scripts/sync-shared.mjs",
     "typecheck": "tsc --noEmit",
     "dev": "npm run build && npx trek-plugin-sdk dev",
     "pack": "npm run build && npx trek-plugin-sdk pack"
