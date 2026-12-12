@@ -461,6 +461,19 @@
         "sidebar.unavailable": "list no longer available",
         "sidebar.refresh": "Refresh",
         "sidebar.progress": "{packed} of {total} packed",
+        "pack.uncategorized": "Uncategorized",
+        "pack.noList": "no list yet",
+        "pack.unavailable": "list no longer available",
+        "pack.worn": "{count} worn",
+        "pack.archived": "archived",
+        "pack.total": "Total",
+        "pack.wornTotal": "Worn",
+        "pack.packWeight": "Pack weight",
+        "pack.price": "Price",
+        "pack.hint": "Edit this list on the Gear Closet page",
+        "pack.unitPrice": "Unit price: {price}",
+        "pack.progress": "{packed} of {total} packed",
+        "pack.packed": "packed",
         "notice.secret": "The administrator needs to set the same bridge secret in Gear Closet and in Gear.",
         "notice.core": "The Gear Closet plugin is not installed or not enabled.",
         "notice.generic": "Something went wrong.",
@@ -475,6 +488,19 @@
         "sidebar.unavailable": "Liste nicht mehr verf\xFCgbar",
         "sidebar.refresh": "Aktualisieren",
         "sidebar.progress": "{packed} von {total} gepackt",
+        "pack.uncategorized": "Ohne Kategorie",
+        "pack.noList": "noch keine Liste",
+        "pack.unavailable": "Liste nicht mehr verf\xFCgbar",
+        "pack.worn": "{count} getragen",
+        "pack.archived": "archiviert",
+        "pack.total": "Gesamt",
+        "pack.wornTotal": "Getragen",
+        "pack.packWeight": "Packgewicht",
+        "pack.price": "Preis",
+        "pack.hint": "Bearbeite diese Liste auf der Seite Gear Closet",
+        "pack.unitPrice": "Einzelpreis: {price}",
+        "pack.progress": "{packed} von {total} gepackt",
+        "pack.packed": "gepackt",
         "notice.secret": "Die Administration muss in Gear Closet und in Gear dasselbe Bridge-Secret eintragen.",
         "notice.core": "Das Plugin Gear Closet ist nicht installiert oder nicht aktiviert.",
         "notice.generic": "Etwas ist schiefgelaufen.",
@@ -704,6 +730,295 @@
     }
   });
 
+  // src/shared/money.ts
+  function formatMoney(cents, currency, locale) {
+    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
+  }
+  var init_money = __esm({
+    "src/shared/money.ts"() {
+      "use strict";
+    }
+  });
+
+  // src/shared/units.ts
+  function numberFormat(locale, fractionDigits, grouping) {
+    return new Intl.NumberFormat(locale, {
+      minimumFractionDigits: fractionDigits.min,
+      maximumFractionDigits: fractionDigits.max,
+      useGrouping: grouping
+    });
+  }
+  function formatWeight(cg, system, locale) {
+    if (system === "metric") {
+      const gramTenths = Math.round(cg / 10);
+      if (gramTenths < 1e4) {
+        return `${numberFormat(locale, { min: 0, max: 1 }, false).format(gramTenths / 10)} g`;
+      }
+      return `${numberFormat(locale, { min: 2, max: 2 }, true).format(cg / 1e5)} kg`;
+    }
+    const ounceTenths = Math.round(cg / 100 / GRAMS_PER_OZ * 10);
+    const oz = numberFormat(locale, { min: 1, max: 1 }, false);
+    if (ounceTenths < 160) {
+      return `${oz.format(ounceTenths / 10)} oz`;
+    }
+    const pounds = Math.floor(ounceTenths / 160);
+    const remainder = (ounceTenths - pounds * 160) / 10;
+    return `${numberFormat(locale, { min: 0, max: 0 }, true).format(pounds)} lb ${oz.format(remainder)} oz`;
+  }
+  var GRAMS_PER_OZ;
+  var init_units = __esm({
+    "src/shared/units.ts"() {
+      "use strict";
+      init_money();
+      GRAMS_PER_OZ = 28.349523125;
+    }
+  });
+
+  // src/client/format.ts
+  var weight, money;
+  var init_format = __esm({
+    "src/client/format.ts"() {
+      "use strict";
+      init_money();
+      init_units();
+      weight = (cg, ctx) => formatWeight(cg, ctx.system, ctx.locale);
+      money = (cents, currency, ctx) => formatMoney(cents, currency, ctx.locale);
+    }
+  });
+
+  // src/client/views/PackView.tsx
+  function PackView({ ctx, memberId, refreshToken, onChanged }) {
+    const tripId = ctx.tripId;
+    const [loaded, setLoaded] = s2(null);
+    const [loadError, setLoadError] = s2(null);
+    const [tickError, setTickError] = s2(null);
+    const [overlay, setOverlay] = s2({});
+    const counter = _2(0);
+    const desired = _2(/* @__PURE__ */ new Map());
+    const running = _2(false);
+    const live = _2({ ctx, onChanged, tripId, memberId });
+    live.current = { ctx, onChanged, tripId, memberId };
+    const load = F2(async () => {
+      if (tripId === null) return false;
+      const mine = ++counter.current;
+      const result = await call("packView", { tripId, memberId }, live.current.ctx);
+      if (mine !== counter.current || live.current.tripId !== tripId || live.current.memberId !== memberId) {
+        return false;
+      }
+      if (!result.ok) {
+        setLoadError(result.error);
+        return true;
+      }
+      setLoadError(null);
+      if (result.data.memberId === memberId) setLoaded(result.data);
+      return true;
+    }, [tripId, memberId]);
+    y2(() => {
+      void load();
+    }, [load, refreshToken]);
+    y2(
+      () => () => {
+        counter.current++;
+        desired.current.clear();
+      },
+      []
+    );
+    const drain = F2(async () => {
+      if (running.current || tripId === null) return;
+      running.current = true;
+      let sent = false;
+      let failure = null;
+      const stale = () => live.current.tripId !== tripId || live.current.memberId !== memberId;
+      while (desired.current.size > 0 && !stale()) {
+        const [itemId, packed] = desired.current.entries().next().value;
+        desired.current.delete(itemId);
+        const result = await call("setPacked", { tripId, itemId, packed }, live.current.ctx);
+        if (stale()) break;
+        if (!result.ok) {
+          failure = result.error;
+          desired.current.clear();
+          break;
+        }
+        sent = true;
+      }
+      running.current = false;
+      if (stale()) return;
+      if (failure) setTickError(failure);
+      const fresh = await load();
+      if (stale() || !fresh) return;
+      if (!running.current && desired.current.size === 0) setOverlay({});
+      if (sent && !failure) live.current.onChanged();
+    }, [tripId, memberId, load]);
+    const toggle = (itemId, packed) => {
+      setTickError(null);
+      desired.current.set(itemId, packed);
+      setOverlay((current) => ({ ...current, [itemId]: packed }));
+      void drain();
+    };
+    if (loadError && !loaded) return /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() });
+    if (!loaded) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
+    return /* @__PURE__ */ a3("section", { class: "trek-stack", "aria-busy": false, children: [
+      loadError && /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() }),
+      tickError && /* @__PURE__ */ a3(Notice, { error: tickError }),
+      /* @__PURE__ */ a3(Body, { view: loaded, ctx, overlay, onToggle: toggle })
+    ] });
+  }
+  function Body({
+    view,
+    ctx,
+    overlay,
+    onToggle
+  }) {
+    if (view.state === "unavailable") return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.unavailable") });
+    if (view.state !== "ok" || !view.list) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.noList") });
+    const list = view.list;
+    const serverPacked = new Set(view.packedItemIds);
+    const isPacked = (itemId) => overlay[itemId] ?? serverPacked.has(itemId);
+    const all = list.groups.flatMap((g3) => g3.entries);
+    const packed = all.filter((e3) => isPacked(e3.itemId)).length;
+    const pct = all.length > 0 ? Math.round(packed / all.length * 100) : 0;
+    const { totals } = list;
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("header", { class: "trek-stack", children: [
+        /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
+          /* @__PURE__ */ a3("h2", { class: "trek-title", children: list.name }),
+          /* @__PURE__ */ a3("span", { children: `${packed}/${all.length}` })
+        ] }),
+        /* @__PURE__ */ a3(
+          "span",
+          {
+            role: "progressbar",
+            "aria-valuemin": 0,
+            "aria-valuemax": all.length,
+            "aria-valuenow": packed,
+            "aria-label": t3("pack.progress", { packed, total: all.length }),
+            style: "display:block;height:6px;border-radius:3px;background:var(--trek-border, #ccc);overflow:hidden",
+            children: /* @__PURE__ */ a3("span", { style: `display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)` })
+          }
+        ),
+        /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.hint") })
+      ] }),
+      list.groups.map((group) => /* @__PURE__ */ a3(
+        Group,
+        {
+          group,
+          ctx,
+          canTick: view.canTick,
+          isPacked,
+          onToggle
+        },
+        group.name ?? ""
+      )),
+      /* @__PURE__ */ a3("footer", { class: "trek-glass trek-stack", style: "padding:12px", children: [
+        /* @__PURE__ */ a3(Row, { label: t3("pack.total"), value: weight(totals.weightCg, ctx) }),
+        /* @__PURE__ */ a3(Row, { label: t3("pack.wornTotal"), value: weight(totals.wornCg, ctx) }),
+        /* @__PURE__ */ a3(Row, { label: t3("pack.packWeight"), value: weight(totals.packCg, ctx) }),
+        /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
+          /* @__PURE__ */ a3("span", { children: t3("pack.price") }),
+          /* @__PURE__ */ a3(Prices, { totals: totals.price, ctx })
+        ] })
+      ] })
+    ] });
+  }
+  function Row({ label, value }) {
+    return /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
+      /* @__PURE__ */ a3("span", { children: label }),
+      /* @__PURE__ */ a3("span", { children: value })
+    ] });
+  }
+  function Prices({ totals, ctx }) {
+    const lines = totals.converted ? [totals.converted] : totals.perCurrency;
+    return /* @__PURE__ */ a3("span", { style: "text-align:end", children: lines.map((m3) => /* @__PURE__ */ a3("span", { style: "display:block", children: money(m3.cents, m3.currency, ctx) }, m3.currency)) });
+  }
+  function Group({
+    group,
+    ctx,
+    canTick,
+    isPacked,
+    onToggle
+  }) {
+    return /* @__PURE__ */ a3("div", { class: "trek-glass trek-stack", style: "padding:12px", children: [
+      /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
+        /* @__PURE__ */ a3("h3", { class: "trek-subtitle", children: group.name ?? t3("pack.uncategorized") }),
+        /* @__PURE__ */ a3("span", { class: "trek-muted", children: [
+          weight(group.weightCg, ctx),
+          /* @__PURE__ */ a3(Prices, { totals: group.price, ctx })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("ul", { class: "trek-stack", style: "list-style:none;margin:0;padding:0", children: group.entries.map((entry) => /* @__PURE__ */ a3(
+        EntryRow,
+        {
+          entry,
+          ctx,
+          canTick,
+          packed: isPacked(entry.itemId),
+          onToggle
+        },
+        entry.itemId
+      )) })
+    ] });
+  }
+  function LinePrice({ price, quantity, ctx }) {
+    if (!price) return null;
+    const shown = price.converted ?? price.original;
+    const unit = money(shown.cents, shown.currency, ctx);
+    const original = price.converted ? ` (${money(price.original.cents, price.original.currency, ctx)})` : "";
+    return /* @__PURE__ */ a3("span", { title: t3("pack.unitPrice", { price: `${unit}${original}` }), children: money(shown.cents * quantity, shown.currency, ctx) });
+  }
+  function EntryRow({
+    entry,
+    ctx,
+    canTick,
+    packed,
+    onToggle
+  }) {
+    return /* @__PURE__ */ a3("li", { class: "trek-cluster", style: `align-items:flex-start${entry.archived ? ";opacity:0.6" : ""}`, children: [
+      canTick ? /* @__PURE__ */ a3(
+        "input",
+        {
+          type: "checkbox",
+          "aria-label": entry.name,
+          checked: packed,
+          onChange: (e3) => onToggle(entry.itemId, e3.currentTarget.checked)
+        }
+      ) : /* @__PURE__ */ a3("span", { "aria-label": packed ? t3("pack.packed") : void 0, style: "display:inline-block;width:1.2em", children: packed ? "\u2713" : "" }),
+      /* @__PURE__ */ a3("span", { style: "flex:1;min-width:0", children: [
+        /* @__PURE__ */ a3("span", { children: [
+          entry.quantity,
+          " \xD7",
+          " ",
+          /* @__PURE__ */ a3("strong", { children: entry.name })
+        ] }),
+        entry.owner && /* @__PURE__ */ a3($, { children: [
+          " ",
+          /* @__PURE__ */ a3("span", { class: "trek-badge", children: entry.owner.name })
+        ] }),
+        entry.archived && /* @__PURE__ */ a3($, { children: [
+          " ",
+          /* @__PURE__ */ a3("span", { class: "trek-badge", children: t3("pack.archived") })
+        ] }),
+        entry.wornQuantity > 0 && /* @__PURE__ */ a3($, { children: [
+          " ",
+          /* @__PURE__ */ a3("span", { class: "trek-badge", children: t3("pack.worn", { count: entry.wornQuantity }) })
+        ] }),
+        (entry.manufacturer || entry.product) && /* @__PURE__ */ a3("div", { class: "trek-muted", children: [entry.manufacturer, entry.product].filter(Boolean).join(" \xB7 ") })
+      ] }),
+      /* @__PURE__ */ a3("span", { children: weight(entry.lineWeightCg, ctx) }),
+      /* @__PURE__ */ a3(LinePrice, { price: entry.price, quantity: entry.quantity, ctx })
+    ] });
+  }
+  var init_PackView = __esm({
+    "src/client/views/PackView.tsx"() {
+      "use strict";
+      init_hooks();
+      init_api();
+      init_format();
+      init_i18n();
+      init_Notice();
+      init_jsxRuntime();
+    }
+  });
+
   // src/client/app.tsx
   function App() {
     const [ctx, setCtx] = s2(null);
@@ -722,10 +1037,19 @@
   }
   function TripShell({ ctx }) {
     const [selectedId, setSelectedId] = s2(null);
-    const [refreshToken] = s2(0);
+    const [refreshToken, setRefreshToken] = s2(0);
     return /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "align-items:flex-start;gap:16px;padding:16px", children: [
       /* @__PURE__ */ a3(MemberSidebar, { ctx, selectedId, onSelect: setSelectedId, refreshToken }),
-      /* @__PURE__ */ a3("main", { style: "flex:1;min-width:0" })
+      /* @__PURE__ */ a3("main", { style: "flex:1;min-width:0", children: selectedId !== null && /* @__PURE__ */ a3(
+        PackView,
+        {
+          ctx,
+          memberId: selectedId,
+          refreshToken,
+          onChanged: () => setRefreshToken((n2) => n2 + 1)
+        },
+        selectedId
+      ) })
     ] });
   }
   var init_app = __esm({
@@ -735,6 +1059,7 @@
       init_context();
       init_i18n();
       init_MemberSidebar();
+      init_PackView();
       init_jsxRuntime();
     }
   });

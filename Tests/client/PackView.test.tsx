@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { normalizeContext } from '../../src/client/context';
+import { setLanguage } from '../../src/client/i18n';
+import { PackView } from '../../src/client/views/PackView';
+import type { EntryView, PackViewResult } from '../../src/shared/types';
+
+const ctx = normalizeContext({ tripId: '1', userId: '7', locale: 'en-US', formats: { currency: 'EUR' } } as never);
+
+const entry = (over: Partial<EntryView> & { itemId: string; name: string }): EntryView => ({
+  manufacturer: '',
+  product: '',
+  quantity: 1,
+  wornQuantity: 0,
+  weightCg: 10000,
+  lineWeightCg: 10000,
+  price: null,
+  owner: null,
+  itemEditable: true,
+  archived: false,
+  ...over,
+});
+
+const eur = (cents: number) => ({ cents, currency: 'EUR' });
+
+function view(over: Partial<PackViewResult> = {}, packed: string[] = []): PackViewResult {
+  return {
+    memberId: 7,
+    memberName: 'Ben',
+    canTick: true,
+    canChange: true,
+    state: 'ok',
+    packedItemIds: packed,
+    list: {
+      id: 'l1',
+      name: 'Alps',
+      description: '',
+      ownerId: 5,
+      ownerName: 'Anna',
+      isOwner: false,
+      canEdit: false,
+      ownerClosetId: null,
+      groups: [
+        {
+          name: 'Shelter',
+          weightCg: 250000,
+          price: { converted: eur(20000), perCurrency: [eur(20000)] },
+          entries: [
+            entry({
+              itemId: 'a',
+              name: 'Tent',
+              manufacturer: 'MSR',
+              product: 'Hubba',
+              weightCg: 125000,
+              lineWeightCg: 250000,
+              quantity: 2,
+              price: { original: { cents: 5000, currency: 'USD' }, converted: eur(10000) },
+              owner: { userId: 5, name: 'Anna' },
+            }),
+          ],
+        },
+        {
+          name: null,
+          weightCg: 30000,
+          price: { converted: null, perCurrency: [eur(1000), { cents: 2000, currency: 'USD' }] },
+          entries: [
+            entry({ itemId: 'b', name: 'Jacket', quantity: 3, wornQuantity: 1, lineWeightCg: 30000 }),
+            entry({ itemId: 'c', name: 'Old Stove', archived: true }),
+          ],
+        },
+      ],
+      totals: {
+        weightCg: 280000,
+        wornCg: 10000,
+        packCg: 270000,
+        price: { converted: null, perCurrency: [eur(21000), { cents: 2000, currency: 'USD' }] },
+      },
+    },
+    ...over,
+  };
+}
+
+let invoke: ReturnType<typeof vi.fn>;
+let server: PackViewResult;
+let setPackedImpl: (input: { itemId: string; packed: boolean }) => Promise<unknown>;
+
+beforeEach(() => {
+  server = view({}, ['a']);
+  setPackedImpl = async () => ({ ok: true, data: { ok: true } });
+  invoke = vi.fn(async (path: string, init: { body: { input: { itemId: string; packed: boolean } } }) => {
+    if (path === '/packView') return { ok: true, data: structuredClone(server) };
+    if (path === '/setPacked') return setPackedImpl(init.body.input);
+    return { ok: false, error: 'internal' };
+  });
+  (globalThis as { trek?: unknown }).trek = { invoke };
+});
+
+afterEach(() => {
+  cleanup();
+  setLanguage('en');
+  delete (globalThis as { trek?: unknown }).trek;
+});
+
+const renderView = (props: Partial<Parameters<typeof PackView>[0]> = {}) =>
+  render(<PackView ctx={ctx} memberId={7} refreshToken={0} onChanged={() => {}} {...props} />);
+const setPackedCalls = () => invoke.mock.calls.filter(([p]) => p === '/setPacked');
+
+describe('PackView', () => {
+  it('renders groups, totals and the worn marker', async () => {
+    renderView();
+    await screen.findByText('Alps');
+    expect(screen.getByText('Shelter')).toBeTruthy();
+    expect(screen.getByText('Uncategorized')).toBeTruthy();
+    expect(screen.getByText('MSR · Hubba')).toBeTruthy();
+    expect(screen.getByText('1 worn')).toBeTruthy();
+    expect(screen.getByText('archived')).toBeTruthy();
+    expect(screen.getByText('Anna')).toBeTruthy();
+    expect(screen.getByText('Edit this list on the Gear Closet page')).toBeTruthy();
+    // line price = converted 100.00 x 2, unit price (and original) in the tooltip
+    const line = screen.getByText('€200.00', { selector: 'span[title]' });
+    expect(line.getAttribute('title')).toContain('€100.00');
+    expect(line.getAttribute('title')).toContain('$50.00');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('3');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  });
+
+  it('shows per-currency totals when converted is null', async () => {
+    renderView();
+    await screen.findByText('Alps');
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText('€210.00')).toBeTruthy();
+    expect(within(footer).getByText('$20.00')).toBeTruthy();
+    expect(within(footer).getByText('Pack weight')).toBeTruthy();
+  });
+
+  it('ticks and re-fetches', async () => {
+    const onChanged = vi.fn();
+    renderView({ onChanged });
+    await screen.findByText('Alps');
+    server = view({}, ['a', 'b']);
+    fireEvent.click(screen.getByLabelText('Jacket'));
+    expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(setPackedCalls()).toHaveLength(1);
+    expect(setPackedCalls()[0]![1].body.input).toEqual({ tripId: 1, itemId: 'b', packed: true });
+    expect(invoke.mock.calls.filter(([p]) => p === '/packView')).toHaveLength(2);
+    expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('serializes ticks', async () => {
+    const resolvers: Array<() => void> = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    setPackedImpl = (input) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve) => {
+        resolvers.push(() => {
+          inFlight--;
+          server = view({}, input.packed ? ['a', 'b'] : ['a']);
+          resolve({ ok: true, data: { ok: true } });
+        });
+      });
+    };
+    renderView();
+    await screen.findByText('Alps');
+    const box = () => screen.getByLabelText('Jacket') as HTMLInputElement;
+    fireEvent.click(box());
+    fireEvent.click(box());
+    fireEvent.click(box());
+    await waitFor(() => expect(resolvers).toHaveLength(1));
+    expect(setPackedCalls()).toHaveLength(1);
+    resolvers[0]!();
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+    expect(setPackedCalls()).toHaveLength(2);
+    expect(setPackedCalls()[1]![1].body.input.packed).toBe(true);
+    resolvers[1]!();
+    await waitFor(() => expect(invoke.mock.calls.filter(([p]) => p === '/packView')).toHaveLength(2));
+    expect(maxInFlight).toBe(1);
+    await waitFor(() => expect(box().checked).toBe(true));
+    expect(setPackedCalls()).toHaveLength(2);
+  });
+
+  it("other member's view is read-only", async () => {
+    server = view({ canTick: false, memberId: 5 }, ['a']);
+    renderView({ memberId: 5 });
+    await screen.findByText('Alps');
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getAllByText('✓')).toHaveLength(1);
+  });
+
+  it('guest shows no list yet without picker', async () => {
+    server = view({ state: 'none', list: null, canTick: false, canChange: false, packedItemIds: [] });
+    renderView();
+    await screen.findByText('no list yet');
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('shows the unavailable notice', async () => {
+    server = view({ state: 'unavailable', list: null, packedItemIds: [] });
+    renderView();
+    await screen.findByText('list no longer available');
+  });
+
+  it('reverts a failed tick', async () => {
+    setPackedImpl = async () => ({ ok: false, error: 'forbidden' });
+    const onChanged = vi.fn();
+    renderView({ onChanged });
+    await screen.findByText('Alps');
+    fireEvent.click(screen.getByLabelText('Jacket'));
+    await screen.findByText('You are not a member of this trip.');
+    await waitFor(() => expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false));
+    expect(screen.getByText('Alps')).toBeTruthy();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('reloads on refreshToken without clearing the view', async () => {
+    const { rerender } = renderView();
+    await screen.findByText('Alps');
+    let release: () => void = () => {};
+    invoke.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve({ ok: true, data: view({}, ['a', 'b']) }))),
+    );
+    rerender(<PackView ctx={ctx} memberId={7} refreshToken={1} onChanged={() => {}} />);
+    expect(screen.getByText('Alps')).toBeTruthy();
+    release();
+    await waitFor(() => expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2'));
+  });
+});
