@@ -14,7 +14,7 @@ All data is read from and written to Gear Closet through the plugin's declared d
 
 ![Gear tab](docs/screenshot.png)
 
-The screenshot is captured with the SDK dev server, which has no Gear Closet plugin, so it shows the "not installed or not enabled" notice.
+The screenshot is captured with the SDK dev server, which has no Gear Closet plugin, so it shows a configuration notice instead of lists.
 
 ## Permissions
 
