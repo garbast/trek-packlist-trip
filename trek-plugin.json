@@ -12,7 +12,7 @@
   "homepage": "https://github.com/garbast/trek-packlist-trip",
   "permissions": [],
   "requiredAddons": [],
-  "pluginDependencies": [{ "id": "trek-packlist", "version": ">=0.1.0 <2.0.0" }],
+  "pluginDependencies": [{ "id": "trek-packlist", "version": ">=0.1.0 <0.2.0" }],
   "icon": "ListChecks",
   "capabilities": { "tripPage": { "position": 4 } },
   "settings": [
