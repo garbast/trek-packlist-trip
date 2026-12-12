@@ -5,6 +5,7 @@ import { call } from '../api';
 import type { TripCtx } from '../context';
 import { money, weight } from '../format';
 import { t } from '../i18n';
+import { ListPicker } from './ListPicker';
 import { Notice } from './Notice';
 
 export interface PackViewProps {
@@ -20,6 +21,7 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
   const [loadError, setLoadError] = useState<TripError | null>(null);
   const [tickError, setTickError] = useState<TripError | null>(null);
   const [overlay, setOverlay] = useState<Record<string, boolean>>({});
+  const [changing, setChanging] = useState(false);
 
   const counter = useRef(0);
   const desired = useRef(new Map<string, boolean>());
@@ -104,6 +106,28 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
       {loadError && <Notice error={loadError} onRetry={() => void load()} />}
       {tickError && <Notice error={tickError} />}
       <Body view={loaded} ctx={ctx} overlay={overlay} onToggle={toggle} />
+      {loaded.canChange && (
+        <div class="trek-stack">
+          {loaded.state === 'ok' && (
+            <div>
+              <button type="button" class="trek-btn trek-btn--secondary" onClick={() => setChanging((open) => !open)}>
+                {t('picker.change')}
+              </button>
+            </div>
+          )}
+          {(loaded.state !== 'ok' || changing) && (
+            <ListPicker
+              key={`${loaded.state}:${loaded.list?.id ?? ''}`}
+              ctx={ctx}
+              currentListId={loaded.list?.id ?? null}
+              onAssigned={() => {
+                setChanging(false);
+                onChanged();
+              }}
+            />
+          )}
+        </div>
+      )}
     </section>
   );
 }
