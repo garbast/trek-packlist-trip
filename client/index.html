@@ -460,6 +460,7 @@
         "sidebar.noList": "no list yet",
         "sidebar.unavailable": "list no longer available",
         "sidebar.refresh": "Refresh",
+        "sidebar.progress": "{packed} of {total} packed",
         "notice.secret": "The administrator needs to set the same bridge secret in Gear Closet and in Gear.",
         "notice.core": "The Gear Closet plugin is not installed or not enabled.",
         "notice.generic": "Something went wrong.",
@@ -473,6 +474,7 @@
         "sidebar.noList": "noch keine Liste",
         "sidebar.unavailable": "Liste nicht mehr verf\xFCgbar",
         "sidebar.refresh": "Aktualisieren",
+        "sidebar.progress": "{packed} von {total} gepackt",
         "notice.secret": "Die Administration muss in Gear Closet und in Gear dasselbe Bridge-Secret eintragen.",
         "notice.core": "Das Plugin Gear Closet ist nicht installiert oder nicht aktiviert.",
         "notice.generic": "Etwas ist schiefgelaufen.",
@@ -591,8 +593,8 @@
     }
   }
   function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverview }) {
-    const [members, setMembers] = s2(null);
-    const [error, setError] = s2(null);
+    const [loaded, setLoaded] = s2(null);
+    const [errored, setErrored] = s2(null);
     const counter = _2(0);
     const tripRef = _2(ctx.tripId);
     tripRef.current = ctx.tripId;
@@ -605,13 +607,12 @@
       const result = await call("overview", { tripId }, latest.current.ctx);
       if (mine !== counter.current || tripRef.current !== tripId) return;
       if (!result.ok) {
-        setMembers(null);
-        setError(result.error);
+        setErrored({ tripId, error: result.error });
         return;
       }
       const list = result.data.members;
-      setError(null);
-      setMembers(list);
+      setErrored(null);
+      setLoaded({ tripId, members: list });
       latest.current.onOverview?.(list);
       const current = latest.current.selectedId;
       if (current !== null && list.some((m3) => m3.userId === current)) return;
@@ -622,10 +623,14 @@
       if (pick) latest.current.onSelect(pick.userId);
     }, [tripId]);
     y2(() => {
-      setMembers(null);
-      setError(null);
       void load();
     }, [load, refreshToken]);
+    y2(
+      () => () => {
+        counter.current++;
+      },
+      []
+    );
     y2(() => {
       const onVisible = () => {
         if (document.visibilityState !== "hidden") void load();
@@ -633,6 +638,8 @@
       document.addEventListener("visibilitychange", onVisible);
       return () => document.removeEventListener("visibilitychange", onVisible);
     }, [load]);
+    const members = loaded?.tripId === tripId ? loaded.members : null;
+    const error = errored?.tripId === tripId ? errored.error : null;
     if (error) return /* @__PURE__ */ a3(Notice, { error, onRetry: () => void load() });
     return /* @__PURE__ */ a3("aside", { class: "trek-glass trek-stack", style: "padding:12px;min-width:200px", children: [
       /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
@@ -663,22 +670,23 @@
     ] }, tripId);
   }
   function Status({ member }) {
-    if (!member.assignment) return /* @__PURE__ */ a3("div", { class: "trek-muted", children: t3("sidebar.noList") });
-    if (!member.assignment.available) return /* @__PURE__ */ a3("div", { class: "trek-muted", children: t3("sidebar.unavailable") });
+    if (!member.assignment) return /* @__PURE__ */ a3("span", { class: "trek-muted", style: "display:block", children: t3("sidebar.noList") });
+    if (!member.assignment.available) return /* @__PURE__ */ a3("span", { class: "trek-muted", style: "display:block", children: t3("sidebar.unavailable") });
     const { progress } = member;
     if (!progress) return null;
     const pct = progress.total > 0 ? Math.round(progress.packed / progress.total * 100) : 0;
-    return /* @__PURE__ */ a3("div", { children: [
+    return /* @__PURE__ */ a3("span", { style: "display:block", children: [
       /* @__PURE__ */ a3("span", { children: `${progress.packed}/${progress.total}` }),
       /* @__PURE__ */ a3(
-        "div",
+        "span",
         {
           role: "progressbar",
           "aria-valuemin": 0,
           "aria-valuemax": progress.total,
           "aria-valuenow": progress.packed,
-          style: "height:4px;border-radius:2px;background:var(--trek-border, #ccc);overflow:hidden;margin-top:2px",
-          children: /* @__PURE__ */ a3("div", { style: `height:100%;width:${pct}%;background:var(--trek-accent, currentColor)` })
+          "aria-label": t3("sidebar.progress", { packed: progress.packed, total: progress.total }),
+          style: "display:block;height:4px;border-radius:2px;background:var(--trek-border, #ccc);overflow:hidden;margin-top:2px",
+          children: /* @__PURE__ */ a3("span", { style: `display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)` })
         }
       )
     ] });

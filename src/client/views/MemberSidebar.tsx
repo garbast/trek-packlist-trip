@@ -34,8 +34,8 @@ function writeStored(tripId: number, id: number): void {
 }
 
 export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverview }: MemberSidebarProps) {
-  const [members, setMembers] = useState<MemberOverview[] | null>(null);
-  const [error, setError] = useState<TripError | null>(null);
+  const [loaded, setLoaded] = useState<{ tripId: number; members: MemberOverview[] } | null>(null);
+  const [errored, setErrored] = useState<{ tripId: number; error: TripError } | null>(null);
   const counter = useRef(0);
   const tripRef = useRef(ctx.tripId);
   tripRef.current = ctx.tripId;
@@ -49,13 +49,12 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverv
     const result = await call<{ members: MemberOverview[] }>('overview', { tripId }, latest.current.ctx);
     if (mine !== counter.current || tripRef.current !== tripId) return;
     if (!result.ok) {
-      setMembers(null);
-      setError(result.error);
+      setErrored({ tripId, error: result.error });
       return;
     }
     const list = result.data.members;
-    setError(null);
-    setMembers(list);
+    setErrored(null);
+    setLoaded({ tripId, members: list });
     latest.current.onOverview?.(list);
     const current = latest.current.selectedId;
     if (current !== null && list.some((m) => m.userId === current)) return;
@@ -68,10 +67,15 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverv
   }, [tripId]);
 
   useEffect(() => {
-    setMembers(null);
-    setError(null);
     void load();
   }, [load, refreshToken]);
+
+  useEffect(
+    () => () => {
+      counter.current++;
+    },
+    [],
+  );
 
   useEffect(() => {
     const onVisible = () => {
@@ -81,6 +85,8 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverv
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
 
+  const members = loaded?.tripId === tripId ? loaded.members : null;
+  const error = errored?.tripId === tripId ? errored.error : null;
   if (error) return <Notice error={error} onRetry={() => void load()} />;
 
   return (
@@ -120,23 +126,24 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverv
 }
 
 function Status({ member }: { member: MemberOverview }) {
-  if (!member.assignment) return <div class="trek-muted">{t('sidebar.noList')}</div>;
-  if (!member.assignment.available) return <div class="trek-muted">{t('sidebar.unavailable')}</div>;
+  if (!member.assignment) return <span class="trek-muted" style="display:block">{t('sidebar.noList')}</span>;
+  if (!member.assignment.available) return <span class="trek-muted" style="display:block">{t('sidebar.unavailable')}</span>;
   const { progress } = member;
   if (!progress) return null;
   const pct = progress.total > 0 ? Math.round((progress.packed / progress.total) * 100) : 0;
   return (
-    <div>
+    <span style="display:block">
       <span>{`${progress.packed}/${progress.total}`}</span>
-      <div
+      <span
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.packed}
-        style="height:4px;border-radius:2px;background:var(--trek-border, #ccc);overflow:hidden;margin-top:2px"
+        aria-label={t('sidebar.progress', { packed: progress.packed, total: progress.total })}
+        style="display:block;height:4px;border-radius:2px;background:var(--trek-border, #ccc);overflow:hidden;margin-top:2px"
       >
-        <div style={`height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />
-      </div>
-    </div>
+        <span style={`display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />
+      </span>
+    </span>
   );
 }

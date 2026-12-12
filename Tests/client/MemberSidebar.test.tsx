@@ -38,6 +38,7 @@ describe('MemberSidebar', () => {
     await screen.findByText('Anna');
     expect(screen.getByText('6/15')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('6');
+    expect(screen.getByLabelText('6 of 15 packed')).toBeTruthy();
     expect(screen.getByText('no list yet')).toBeTruthy();
     expect(screen.getByText('list no longer available')).toBeTruthy();
     expect(screen.getByText('In this trip')).toBeTruthy();
@@ -59,15 +60,55 @@ describe('MemberSidebar', () => {
     expect(sessionGet).toHaveBeenCalledWith('member:1');
   });
 
-  it('ignores a stored selection that is not in the overview and survives session failures', async () => {
-    sessionGet.mockRejectedValue(new Error('boom'));
+  it('ignores a stored selection that is not in the overview', async () => {
+    sessionGet.mockResolvedValue(99);
+    const onSelect = vi.fn();
+    render(<MemberSidebar ctx={ctxFor('1', '7')} selectedId={null} onSelect={onSelect} refreshToken={0} />);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(7));
+  });
+
+  it.each([
+    ['rejects', () => sessionGet.mockRejectedValue(new Error('boom'))],
+    ['throws synchronously', () => sessionGet.mockImplementation(() => { throw new Error('sync'); })],
+  ])('falls back to the actor when session.get %s', async (_name, arrange) => {
+    arrange();
     sessionSet.mockImplementation(() => {
       throw new Error('sync');
     });
     const onSelect = vi.fn();
-    render(<MemberSidebar ctx={ctxFor('1', '7')} selectedId={7} onSelect={onSelect} refreshToken={0} />);
+    render(<MemberSidebar ctx={ctxFor('1', '7')} selectedId={null} onSelect={onSelect} refreshToken={0} />);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(7));
     fireEvent.click(await screen.findByText('Anna'));
     expect(onSelect).toHaveBeenCalledWith(5);
+  });
+
+  it('keeps the previous list while a refreshToken reload is pending', async () => {
+    const { rerender } = render(<MemberSidebar ctx={ctxFor('1')} selectedId={7} onSelect={() => {}} refreshToken={0} />);
+    await screen.findByText('Anna');
+    let resolveNext!: (v: unknown) => void;
+    invoke.mockImplementationOnce(() => new Promise((r) => (resolveNext = r)));
+    rerender(<MemberSidebar ctx={ctxFor('1')} selectedId={7} onSelect={() => {}} refreshToken={1} />);
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Anna')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+    resolveNext({ ok: true, data: { members: [{ userId: 7, name: 'Ben2', assignment: null, progress: null }] } });
+    await screen.findByText('Ben2');
+    expect(screen.queryByText('Anna')).toBeNull();
+  });
+
+  it('does not call callbacks for a response arriving after unmount', async () => {
+    let resolveFirst!: (v: unknown) => void;
+    invoke.mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)));
+    const onOverview = vi.fn();
+    const onSelect = vi.fn();
+    const { unmount } = render(
+      <MemberSidebar ctx={ctxFor('1')} selectedId={null} onSelect={onSelect} refreshToken={0} onOverview={onOverview} />,
+    );
+    act(() => unmount());
+    resolveFirst({ ok: true, data: { members } });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(onOverview).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('shows the setup notice for not_configured', async () => {
