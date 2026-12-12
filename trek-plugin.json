@@ -1,0 +1,27 @@
+{
+  "id": "trek-packlist-trip",
+  "name": "Gear",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "author": "Sebastian Fischer",
+  "description": "Trip tab for Gear Closet: see the packing lists of all trip members and tick off your own gear.",
+  "type": "trip-page",
+  "trek": ">=5.3.0 <6.0.0",
+  "nativeModules": false,
+  "license": "MIT",
+  "homepage": "https://github.com/garbast/trek-packlist-trip",
+  "permissions": [],
+  "requiredAddons": [],
+  "pluginDependencies": [{ "id": "trek-packlist", "version": ">=0.1.0 <2.0.0" }],
+  "icon": "ListChecks",
+  "capabilities": { "tripPage": { "position": 4 } },
+  "settings": [
+    {
+      "key": "bridgeSecret",
+      "label": "Bridge secret (same value as in Gear Closet)",
+      "input_type": "password",
+      "secret": true,
+      "hint": "Generate it in the Gear Closet plugin's instance settings and paste the same value here."
+    }
+  ]
+}
