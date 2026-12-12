@@ -19783,7 +19783,7 @@ async function callCore(ctx, req, fn, args, currency) {
 }
 
 // src/server/routes.ts
-var idStrict = external_exports.union([external_exports.number(), external_exports.string().trim().min(1).transform(Number)]).pipe(external_exports.number().int().positive());
+var idStrict = external_exports.union([external_exports.number(), external_exports.string().regex(/^\d+$/).transform(Number)]).pipe(external_exports.number().int().positive());
 var text = external_exports.string().min(1);
 var table = {
   "/overview": { fn: "tripOverview", input: external_exports.object({ tripId: idStrict }) },

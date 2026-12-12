@@ -71,10 +71,45 @@ describe('bridge routes', () => {
     expect(res.body).toEqual({ ok: false, error });
   });
 
-  it('maps a plugins.call refusal to core_unavailable', async () => {
+  it.each([
+    'plugin trek-packlist is not active',
+    'plugin trek-packlist-trip does not declare trek-packlist as a satisfied dependency',
+    'plugin trek-packlist does not export "packView"',
+  ])('maps the host refusal "%s" to core_unavailable', async (message) => {
+    const { plugin } = setup({ packView: () => { throw new Error(message); } });
+    const res = await plugin.route({ method: 'POST', path: '/packView' }, { body: { input: { tripId: 1, memberId: 2 } }, user });
+    expect(res.body).toEqual({ ok: false, error: 'core_unavailable' });
+  });
+
+  it('maps a missing export entry to core_unavailable', async () => {
     const { plugin } = setup(undefined);
     const res = await plugin.route({ method: 'POST', path: '/overview' }, { body: { input: { tripId: 1 } }, user });
     expect(res.body).toEqual({ ok: false, error: 'core_unavailable' });
+  });
+
+  it('maps a timeout to internal', async () => {
+    const { host, plugin } = setup({ packView: () => { throw new Error('plugin export packView timed out after 5000ms'); } });
+    const res = await plugin.route({ method: 'POST', path: '/packView' }, { body: { input: { tripId: 1, memberId: 2 } }, user });
+    expect(res.body).toEqual({ ok: false, error: 'internal' });
+    expect(host.logs.some((l) => l.level === 'error')).toBe(true);
+  });
+
+  it('answers HTTP 200 with the envelope in every case', async () => {
+    const cases: Array<[string, Record<string, (a: unknown) => unknown> | undefined, Record<string, string>, unknown, boolean]> = [
+      ['ok', { tripOverview: () => ({ members: [] }) }, { bridgeSecret: 's' }, { tripId: 1 }, true],
+      ['not_configured', { tripOverview: () => ({ members: [] }) }, {}, { tripId: 1 }, false],
+      ['secret_mismatch', { tripOverview: () => ({ error: 'bridge_secret_mismatch', message: '' }) }, { bridgeSecret: 's' }, { tripId: 1 }, false],
+      ['forbidden', { tripOverview: () => ({ error: 'forbidden', message: '' }) }, { bridgeSecret: 's' }, { tripId: 1 }, false],
+      ['core_unavailable', undefined, { bridgeSecret: 's' }, { tripId: 1 }, false],
+      ['internal', { tripOverview: () => { throw new Error('boom'); } }, { bridgeSecret: 's' }, { tripId: 1 }, false],
+      ['bad_request', { tripOverview: () => ({ members: [] }) }, { bridgeSecret: 's' }, { tripId: 'x' }, false],
+    ];
+    for (const [error, exportsMap, config, input, ok] of cases) {
+      const { plugin } = setup(exportsMap, config);
+      const res = await plugin.route({ method: 'POST', path: '/overview' }, { body: { input }, user });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject(ok ? { ok: true } : { ok: false, error });
+    }
   });
 
   it('logs and returns internal on an unexpected throw without leaking the secret', async () => {
@@ -101,7 +136,7 @@ describe('bridge routes', () => {
   it('rejects a non-numeric tripId with bad_request', async () => {
     const tripOverview = vi.fn(() => ({ members: [] }));
     const { plugin } = setup({ tripOverview });
-    for (const tripId of ['abc', -1, 0, 1.5, null, '']) {
+    for (const tripId of ['abc', -1, 0, 1.5, null, '', '0x10', '1e3', ' 12 ', '12.5', '-3']) {
       const res = await plugin.route({ method: 'POST', path: '/overview' }, { body: { input: { tripId } }, user });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: false, error: 'bad_request' });
@@ -118,7 +153,7 @@ describe('bridge routes', () => {
     expect(tripOverview).toHaveBeenCalledWith(expect.objectContaining({ tripId: 12 }));
   });
 
-  it('routes all five paths to their exports with strict input', async () => {
+  it('routes all five paths to their exports and validates input', async () => {
     const fns = {
       tripOverview: vi.fn(() => ({ members: [] })),
       packView: vi.fn(() => ({ error: 'not_found', message: '' })),

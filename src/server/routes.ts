@@ -4,9 +4,9 @@ import type { Envelope } from '../envelope';
 import type { ExportApi } from '../shared/types';
 import { callCore } from './bridge';
 
-// The host context tripId is a string, so numeric strings are accepted; '' and null are not.
+// The host context tripId is a string, so numeric strings are accepted; only plain digit strings (no hex, exponent or whitespace).
 const idStrict = z
-  .union([z.number(), z.string().trim().min(1).transform(Number)])
+  .union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
   .pipe(z.number().int().positive());
 const text = z.string().min(1);
 
