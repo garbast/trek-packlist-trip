@@ -1,3 +1,4 @@
 import { render } from 'preact';
+import { App } from './app';
 
-render(<div>Gear</div>, document.getElementById('app')!);
+render(<App />, document.getElementById('app')!);

@@ -1,0 +1,40 @@
+const en = {
+  'common.loading': 'Loading…',
+  'common.retry': 'Retry',
+  'sidebar.title': 'In this trip',
+  'notice.secret': 'The administrator needs to set the same bridge secret in Gear Closet and in Gear.',
+  'notice.core': 'The Gear Closet plugin is not installed or not enabled.',
+  'notice.generic': 'Something went wrong.',
+  'notice.forbidden': 'You are not a member of this trip.',
+} as const;
+
+export type MessageKey = keyof typeof en;
+export type Language = 'de' | 'en';
+
+const de: Record<MessageKey, string> = {
+  'common.loading': 'Lädt…',
+  'common.retry': 'Erneut versuchen',
+  'sidebar.title': 'In dieser Reise',
+  'notice.secret': 'Die Administration muss in Gear Closet und in Gear dasselbe Bridge-Secret eintragen.',
+  'notice.core': 'Das Plugin Gear Closet ist nicht installiert oder nicht aktiviert.',
+  'notice.generic': 'Etwas ist schiefgelaufen.',
+  'notice.forbidden': 'Du bist kein Mitglied dieser Reise.',
+};
+
+export const messages: Record<Language, Record<MessageKey, string>> = { de, en };
+
+let language: Language = 'en';
+
+export function pickLanguage(locale: string | undefined | null): Language {
+  return locale?.toLowerCase().startsWith('de') ? 'de' : 'en';
+}
+
+export function setLanguage(next: Language): void {
+  language = next;
+}
+
+export function t(key: MessageKey, vars?: Record<string, string | number>): string {
+  const template = messages[language][key];
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+}
