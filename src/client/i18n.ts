@@ -20,6 +20,7 @@ const en = {
   'pack.unitPrice': 'Unit price: {price}',
   'pack.progress': '{packed} of {total} packed',
   'pack.packed': 'packed',
+  'pack.notPacked': 'not packed',
   'picker.change': 'Change list',
   'picker.assign': 'Assign',
   'picker.label': 'List',
@@ -28,6 +29,7 @@ const en = {
   'notice.core': 'The Gear Closet plugin is not installed or not enabled.',
   'notice.generic': 'Something went wrong.',
   'notice.forbidden': 'You are not a member of this trip.',
+  'notice.listAccess': 'You no longer have access to this list.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -55,6 +57,7 @@ const de: Record<MessageKey, string> = {
   'pack.unitPrice': 'Einzelpreis: {price}',
   'pack.progress': '{packed} von {total} gepackt',
   'pack.packed': 'gepackt',
+  'pack.notPacked': 'nicht gepackt',
   'picker.change': 'Liste wechseln',
   'picker.assign': 'Zuweisen',
   'picker.label': 'Liste',
@@ -63,6 +66,7 @@ const de: Record<MessageKey, string> = {
   'notice.core': 'Das Plugin Gear Closet ist nicht installiert oder nicht aktiviert.',
   'notice.generic': 'Etwas ist schiefgelaufen.',
   'notice.forbidden': 'Du bist kein Mitglied dieser Reise.',
+  'notice.listAccess': 'Du hast keinen Zugriff mehr auf diese Liste.',
 };
 
 export const messages: Record<Language, Record<MessageKey, string>> = { de, en };

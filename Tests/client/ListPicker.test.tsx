@@ -142,8 +142,9 @@ describe('ListPicker', () => {
     const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: 'l1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
-    await screen.findByText('You are not a member of this trip.');
+    await screen.findByText('You no longer have access to this list.');
     expect(onAssigned).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox')).toBeTruthy();
+    await waitFor(() => expect(invoke.mock.calls.filter(([p]) => p === '/assignableLists')).toHaveLength(2));
   });
 });

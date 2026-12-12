@@ -11,7 +11,7 @@ export interface MemberSidebarProps {
   selectedId: number | null;
   onSelect(id: number): void;
   refreshToken: number;
-  onOverview?(members: MemberOverview[]): void;
+  onRefresh(): void;
 }
 
 const sessionKey = (tripId: number) => `member:${tripId}`;
@@ -33,14 +33,14 @@ function writeStored(tripId: number, id: number): void {
   }
 }
 
-export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverview }: MemberSidebarProps) {
+export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh }: MemberSidebarProps) {
   const [loaded, setLoaded] = useState<{ tripId: number; members: MemberOverview[] } | null>(null);
   const [errored, setErrored] = useState<{ tripId: number; error: TripError } | null>(null);
   const counter = useRef(0);
   const tripRef = useRef(ctx.tripId);
   tripRef.current = ctx.tripId;
-  const latest = useRef({ ctx, selectedId, onSelect, onOverview });
-  latest.current = { ctx, selectedId, onSelect, onOverview };
+  const latest = useRef({ ctx, selectedId, onSelect, onRefresh });
+  latest.current = { ctx, selectedId, onSelect, onRefresh };
   const tripId = ctx.tripId;
 
   const load = useCallback(async () => {
@@ -55,7 +55,6 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverv
     const list = result.data.members;
     setErrored(null);
     setLoaded({ tripId, members: list });
-    latest.current.onOverview?.(list);
     const current = latest.current.selectedId;
     if (current !== null && list.some((m) => m.userId === current)) return;
     const stored = await readStored(tripId);
@@ -79,24 +78,25 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverv
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState !== 'hidden') void load();
+      if (document.visibilityState !== 'hidden') latest.current.onRefresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [load]);
+  }, []);
 
   const members = loaded?.tripId === tripId ? loaded.members : null;
   const error = errored?.tripId === tripId ? errored.error : null;
-  if (error) return <Notice error={error} onRetry={() => void load()} />;
+  if (error && members === null) return <Notice error={error} onRetry={() => void load()} />;
 
   return (
     <aside class="trek-glass trek-stack" style="padding:12px;min-width:200px" key={tripId}>
       <div class="trek-cluster" style="justify-content:space-between">
         <h2 class="trek-title">{t('sidebar.title')}</h2>
-        <button type="button" class="trek-btn trek-btn--secondary" onClick={() => void load()}>
+        <button type="button" class="trek-btn trek-btn--secondary" onClick={onRefresh}>
           {t('sidebar.refresh')}
         </button>
       </div>
+      {error && members !== null && <Notice error={error} onRetry={() => void load()} />}
       {members === null ? (
         <p class="trek-muted">{t('common.loading')}</p>
       ) : (

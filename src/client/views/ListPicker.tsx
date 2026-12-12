@@ -67,6 +67,8 @@ export function ListPicker({ ctx, currentListId, onAssigned }: ListPickerProps) 
     setBusy(false);
     if (!result.ok) {
       setAssignError(result.error);
+      // The list may have been revoked meanwhile, so refresh the offered options.
+      if (result.error === 'forbidden') void load();
       return;
     }
     setDone(true);
@@ -103,7 +105,7 @@ export function ListPicker({ ctx, currentListId, onAssigned }: ListPickerProps) 
           {t('picker.assign')}
         </button>
       </div>
-      {assignError && <Notice error={assignError} />}
+      {assignError && <Notice error={assignError} mutation />}
     </div>
   );
 }

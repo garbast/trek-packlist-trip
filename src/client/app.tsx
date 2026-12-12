@@ -25,12 +25,18 @@ export function App() {
 
 function TripShell({ ctx }: { ctx: TripCtx }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  // Bumped after ticks (and Task 7 assignments) so the sidebar re-fetches.
+  // Bumped after ticks, assignments, Refresh and visibility changes so sidebar and pack view re-fetch.
   const [refreshToken, setRefreshToken] = useState(0);
 
   return (
     <div class="trek-cluster" style="align-items:flex-start;gap:16px;padding:16px">
-      <MemberSidebar ctx={ctx} selectedId={selectedId} onSelect={setSelectedId} refreshToken={refreshToken} />
+      <MemberSidebar
+        ctx={ctx}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        refreshToken={refreshToken}
+        onRefresh={() => setRefreshToken((n) => n + 1)}
+      />
       <main style="flex:1;min-width:0">
         {selectedId !== null && (
           <PackView

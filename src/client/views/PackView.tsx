@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { TripError } from '../../envelope';
 import type { CategoryGroup, EntryView, Money, PackViewResult, PriceTotals } from '../../shared/types';
@@ -98,36 +99,43 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
     void drain();
   };
 
+  const isOk = loaded?.state === 'ok' && !!loaded.list;
+  // With a list the control belongs to the header; otherwise it sits right under the notice.
+  const picker = (inHeader: boolean) => {
+    if (!loaded?.canChange || inHeader !== isOk) return null;
+    return (
+      <div class="trek-stack">
+        {isOk && (
+          <div>
+            <button type="button" class="trek-btn trek-btn--secondary" onClick={() => setChanging((open) => !open)}>
+              {t('picker.change')}
+            </button>
+          </div>
+        )}
+        {(!isOk || changing) && (
+          <ListPicker
+            key={`${loaded.state}:${loaded.list?.id ?? ''}`}
+            ctx={ctx}
+            currentListId={loaded.list?.id ?? null}
+            onAssigned={() => {
+              setChanging(false);
+              onChanged();
+            }}
+          />
+        )}
+      </div>
+    );
+  };
+
   if (loadError && !loaded) return <Notice error={loadError} onRetry={() => void load()} />;
   if (!loaded) return <p class="trek-muted">{t('common.loading')}</p>;
 
   return (
     <section class="trek-stack" aria-busy={false}>
       {loadError && <Notice error={loadError} onRetry={() => void load()} />}
-      {tickError && <Notice error={tickError} />}
-      <Body view={loaded} ctx={ctx} overlay={overlay} onToggle={toggle} />
-      {loaded.canChange && (
-        <div class="trek-stack">
-          {loaded.state === 'ok' && (
-            <div>
-              <button type="button" class="trek-btn trek-btn--secondary" onClick={() => setChanging((open) => !open)}>
-                {t('picker.change')}
-              </button>
-            </div>
-          )}
-          {(loaded.state !== 'ok' || changing) && (
-            <ListPicker
-              key={`${loaded.state}:${loaded.list?.id ?? ''}`}
-              ctx={ctx}
-              currentListId={loaded.list?.id ?? null}
-              onAssigned={() => {
-                setChanging(false);
-                onChanged();
-              }}
-            />
-          )}
-        </div>
-      )}
+      {tickError && <Notice error={tickError} mutation />}
+      <Body view={loaded} ctx={ctx} overlay={overlay} onToggle={toggle} headerExtra={picker(true)} />
+      {!isOk && picker(false)}
     </section>
   );
 }
@@ -137,11 +145,13 @@ function Body({
   ctx,
   overlay,
   onToggle,
+  headerExtra,
 }: {
   view: PackViewResult;
   ctx: TripCtx;
   overlay: Record<string, boolean>;
   onToggle(itemId: string, packed: boolean): void;
+  headerExtra: ComponentChildren;
 }) {
   if (view.state === 'unavailable') return <p class="trek-muted">{t('pack.unavailable')}</p>;
   if (view.state !== 'ok' || !view.list) return <p class="trek-muted">{t('pack.noList')}</p>;
@@ -171,6 +181,7 @@ function Body({
           <span style={`display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />
         </span>
         <p class="trek-muted">{t('pack.hint')}</p>
+        {headerExtra}
       </header>
       {list.groups.map((group) => (
         <Group
@@ -290,7 +301,11 @@ function EntryRow({
           onChange={(e) => onToggle(entry.itemId, e.currentTarget.checked)}
         />
       ) : (
-        <span aria-label={packed ? t('pack.packed') : undefined} style="display:inline-block;width:1.2em">
+        <span
+          role="img"
+          aria-label={packed ? t('pack.packed') : t('pack.notPacked')}
+          style="display:inline-block;width:1.2em"
+        >
           {packed ? '✓' : ''}
         </span>
       )}

@@ -474,6 +474,7 @@
         "pack.unitPrice": "Unit price: {price}",
         "pack.progress": "{packed} of {total} packed",
         "pack.packed": "packed",
+        "pack.notPacked": "not packed",
         "picker.change": "Change list",
         "picker.assign": "Assign",
         "picker.label": "List",
@@ -481,7 +482,8 @@
         "notice.secret": "The administrator needs to set the same bridge secret in Gear Closet and in Gear.",
         "notice.core": "The Gear Closet plugin is not installed or not enabled.",
         "notice.generic": "Something went wrong.",
-        "notice.forbidden": "You are not a member of this trip."
+        "notice.forbidden": "You are not a member of this trip.",
+        "notice.listAccess": "You no longer have access to this list."
       };
       de = {
         "common.loading": "L\xE4dt\u2026",
@@ -505,6 +507,7 @@
         "pack.unitPrice": "Einzelpreis: {price}",
         "pack.progress": "{packed} von {total} gepackt",
         "pack.packed": "gepackt",
+        "pack.notPacked": "nicht gepackt",
         "picker.change": "Liste wechseln",
         "picker.assign": "Zuweisen",
         "picker.label": "Liste",
@@ -512,7 +515,8 @@
         "notice.secret": "Die Administration muss in Gear Closet und in Gear dasselbe Bridge-Secret eintragen.",
         "notice.core": "Das Plugin Gear Closet ist nicht installiert oder nicht aktiviert.",
         "notice.generic": "Etwas ist schiefgelaufen.",
-        "notice.forbidden": "Du bist kein Mitglied dieser Reise."
+        "notice.forbidden": "Du bist kein Mitglied dieser Reise.",
+        "notice.listAccess": "Du hast keinen Zugriff mehr auf diese Liste."
       };
       messages = { de, en };
       language = "en";
@@ -588,14 +592,18 @@
   });
 
   // src/client/views/Notice.tsx
-  function Notice({ error, onRetry }) {
-    const key = TEXT[error];
+  function Notice({
+    error,
+    onRetry,
+    mutation = false
+  }) {
+    const key = (mutation ? MUTATION_TEXT[error] : void 0) ?? TEXT[error];
     return /* @__PURE__ */ a3("div", { class: "trek-glass trek-stack", role: "alert", style: "padding:12px", children: [
       /* @__PURE__ */ a3("span", { children: t3(key ?? "notice.generic") }),
-      !key && onRetry && /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: onRetry, children: t3("common.retry") })
+      !NO_RETRY.has(error) && onRetry && /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: onRetry, children: t3("common.retry") })
     ] });
   }
-  var TEXT;
+  var TEXT, MUTATION_TEXT, NO_RETRY;
   var init_Notice = __esm({
     "src/client/views/Notice.tsx"() {
       "use strict";
@@ -607,6 +615,8 @@
         core_unavailable: "notice.core",
         forbidden: "notice.forbidden"
       };
+      MUTATION_TEXT = { forbidden: "notice.listAccess" };
+      NO_RETRY = /* @__PURE__ */ new Set(["forbidden"]);
     }
   });
 
@@ -626,14 +636,14 @@
     } catch {
     }
   }
-  function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onOverview }) {
+  function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh }) {
     const [loaded, setLoaded] = s2(null);
     const [errored, setErrored] = s2(null);
     const counter = _2(0);
     const tripRef = _2(ctx.tripId);
     tripRef.current = ctx.tripId;
-    const latest = _2({ ctx, selectedId, onSelect, onOverview });
-    latest.current = { ctx, selectedId, onSelect, onOverview };
+    const latest = _2({ ctx, selectedId, onSelect, onRefresh });
+    latest.current = { ctx, selectedId, onSelect, onRefresh };
     const tripId = ctx.tripId;
     const load = F2(async () => {
       if (tripId === null) return;
@@ -647,7 +657,6 @@
       const list = result.data.members;
       setErrored(null);
       setLoaded({ tripId, members: list });
-      latest.current.onOverview?.(list);
       const current = latest.current.selectedId;
       if (current !== null && list.some((m3) => m3.userId === current)) return;
       const stored = await readStored(tripId);
@@ -667,19 +676,20 @@
     );
     y2(() => {
       const onVisible = () => {
-        if (document.visibilityState !== "hidden") void load();
+        if (document.visibilityState !== "hidden") latest.current.onRefresh();
       };
       document.addEventListener("visibilitychange", onVisible);
       return () => document.removeEventListener("visibilitychange", onVisible);
-    }, [load]);
+    }, []);
     const members = loaded?.tripId === tripId ? loaded.members : null;
     const error = errored?.tripId === tripId ? errored.error : null;
-    if (error) return /* @__PURE__ */ a3(Notice, { error, onRetry: () => void load() });
+    if (error && members === null) return /* @__PURE__ */ a3(Notice, { error, onRetry: () => void load() });
     return /* @__PURE__ */ a3("aside", { class: "trek-glass trek-stack", style: "padding:12px;min-width:200px", children: [
       /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
         /* @__PURE__ */ a3("h2", { class: "trek-title", children: t3("sidebar.title") }),
-        /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: () => void load(), children: t3("sidebar.refresh") })
+        /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: onRefresh, children: t3("sidebar.refresh") })
       ] }),
+      error && members !== null && /* @__PURE__ */ a3(Notice, { error, onRetry: () => void load() }),
       members === null ? /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") }) : /* @__PURE__ */ a3("ul", { class: "trek-stack", style: "list-style:none;margin:0;padding:0", children: members.map((m3) => /* @__PURE__ */ a3("li", { children: /* @__PURE__ */ a3(
         "button",
         {
@@ -840,6 +850,7 @@
       setBusy(false);
       if (!result.ok) {
         setAssignError(result.error);
+        if (result.error === "forbidden") void load();
         return;
       }
       setDone(true);
@@ -873,7 +884,7 @@
           }
         )
       ] }),
-      assignError && /* @__PURE__ */ a3(Notice, { error: assignError })
+      assignError && /* @__PURE__ */ a3(Notice, { error: assignError, mutation: true })
     ] });
   }
   var init_ListPicker = __esm({
@@ -963,15 +974,12 @@
       setOverlay((current) => ({ ...current, [itemId]: packed }));
       void drain();
     };
-    if (loadError && !loaded) return /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() });
-    if (!loaded) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
-    return /* @__PURE__ */ a3("section", { class: "trek-stack", "aria-busy": false, children: [
-      loadError && /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() }),
-      tickError && /* @__PURE__ */ a3(Notice, { error: tickError }),
-      /* @__PURE__ */ a3(Body, { view: loaded, ctx, overlay, onToggle: toggle }),
-      loaded.canChange && /* @__PURE__ */ a3("div", { class: "trek-stack", children: [
-        loaded.state === "ok" && /* @__PURE__ */ a3("div", { children: /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: () => setChanging((open) => !open), children: t3("picker.change") }) }),
-        (loaded.state !== "ok" || changing) && /* @__PURE__ */ a3(
+    const isOk = loaded?.state === "ok" && !!loaded.list;
+    const picker = (inHeader) => {
+      if (!loaded?.canChange || inHeader !== isOk) return null;
+      return /* @__PURE__ */ a3("div", { class: "trek-stack", children: [
+        isOk && /* @__PURE__ */ a3("div", { children: /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: () => setChanging((open) => !open), children: t3("picker.change") }) }),
+        (!isOk || changing) && /* @__PURE__ */ a3(
           ListPicker,
           {
             ctx,
@@ -983,14 +991,23 @@
           },
           `${loaded.state}:${loaded.list?.id ?? ""}`
         )
-      ] })
+      ] });
+    };
+    if (loadError && !loaded) return /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() });
+    if (!loaded) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
+    return /* @__PURE__ */ a3("section", { class: "trek-stack", "aria-busy": false, children: [
+      loadError && /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() }),
+      tickError && /* @__PURE__ */ a3(Notice, { error: tickError, mutation: true }),
+      /* @__PURE__ */ a3(Body, { view: loaded, ctx, overlay, onToggle: toggle, headerExtra: picker(true) }),
+      !isOk && picker(false)
     ] });
   }
   function Body({
     view,
     ctx,
     overlay,
-    onToggle
+    onToggle,
+    headerExtra
   }) {
     if (view.state === "unavailable") return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.unavailable") });
     if (view.state !== "ok" || !view.list) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.noList") });
@@ -1019,7 +1036,8 @@
             children: /* @__PURE__ */ a3("span", { style: `display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)` })
           }
         ),
-        /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.hint") })
+        /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.hint") }),
+        headerExtra
       ] }),
       list.groups.map((group) => /* @__PURE__ */ a3(
         Group,
@@ -1104,7 +1122,15 @@
           checked: packed,
           onChange: (e3) => onToggle(entry.itemId, e3.currentTarget.checked)
         }
-      ) : /* @__PURE__ */ a3("span", { "aria-label": packed ? t3("pack.packed") : void 0, style: "display:inline-block;width:1.2em", children: packed ? "\u2713" : "" }),
+      ) : /* @__PURE__ */ a3(
+        "span",
+        {
+          role: "img",
+          "aria-label": packed ? t3("pack.packed") : t3("pack.notPacked"),
+          style: "display:inline-block;width:1.2em",
+          children: packed ? "\u2713" : ""
+        }
+      ),
       /* @__PURE__ */ a3("span", { style: "flex:1;min-width:0", children: [
         /* @__PURE__ */ a3("span", { children: [
           entry.quantity,
@@ -1163,7 +1189,16 @@
     const [selectedId, setSelectedId] = s2(null);
     const [refreshToken, setRefreshToken] = s2(0);
     return /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "align-items:flex-start;gap:16px;padding:16px", children: [
-      /* @__PURE__ */ a3(MemberSidebar, { ctx, selectedId, onSelect: setSelectedId, refreshToken }),
+      /* @__PURE__ */ a3(
+        MemberSidebar,
+        {
+          ctx,
+          selectedId,
+          onSelect: setSelectedId,
+          refreshToken,
+          onRefresh: () => setRefreshToken((n2) => n2 + 1)
+        }
+      ),
       /* @__PURE__ */ a3("main", { style: "flex:1;min-width:0", children: selectedId !== null && /* @__PURE__ */ a3(
         PackView,
         {

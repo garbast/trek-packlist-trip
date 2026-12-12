@@ -186,6 +186,8 @@ describe('PackView', () => {
     await screen.findByText('Alps');
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.getAllByText('✓')).toHaveLength(1);
+    expect(screen.getAllByRole('img', { name: 'packed' })).toHaveLength(1);
+    expect(screen.getAllByRole('img', { name: 'not packed' })).toHaveLength(2);
   });
 
   it('guest shows no list yet without picker', async () => {
@@ -208,7 +210,7 @@ describe('PackView', () => {
     renderView({ onChanged });
     await screen.findByText('Alps');
     fireEvent.click(screen.getByLabelText('Jacket'));
-    await screen.findByText('You are not a member of this trip.');
+    await screen.findByText('You no longer have access to this list.');
     await waitFor(() => expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false));
     expect(screen.getByText('Alps')).toBeTruthy();
     expect(onChanged).not.toHaveBeenCalled();
@@ -268,5 +270,23 @@ describe('PackView', () => {
     expect(screen.getByText('Alps')).toBeTruthy();
     release();
     await waitFor(() => expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2'));
+  });
+
+  it('labels read-only marks in German', async () => {
+    setLanguage('de');
+    server = view({ canTick: false, memberId: 5 }, ['a']);
+    renderView({ memberId: 5 });
+    await screen.findByText('Alps');
+    expect(screen.getAllByRole('img', { name: 'gepackt' })).toHaveLength(1);
+    expect(screen.getAllByRole('img', { name: 'nicht gepackt' })).toHaveLength(2);
+  });
+
+  it('renders Change list in the header before the first group', async () => {
+    renderView();
+    await screen.findByText('Alps');
+    const button = screen.getByRole('button', { name: 'Change list' });
+    const firstGroup = screen.getByText('Shelter');
+    expect(button.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.closest('header')).toBeTruthy();
   });
 });
