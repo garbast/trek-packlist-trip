@@ -173,14 +173,11 @@ describe('PackView', () => {
     await waitFor(() => expect(resolvers).toHaveLength(1));
     expect(setPackedCalls()).toHaveLength(1);
     resolvers[0]!();
-    await waitFor(() => expect(resolvers).toHaveLength(2));
-    expect(setPackedCalls()).toHaveLength(2);
-    expect(setPackedCalls()[1]![1].body.input.packed).toBe(true);
-    resolvers[1]!();
+    // true was already sent; the latest desired value (true) equals it, so nothing more is sent
     await waitFor(() => expect(invoke.mock.calls.filter(([p]) => p === '/packView')).toHaveLength(2));
     expect(maxInFlight).toBe(1);
     await waitFor(() => expect(box().checked).toBe(true));
-    expect(setPackedCalls()).toHaveLength(2);
+    expect(setPackedCalls().map(([, init]) => init.body.input.packed)).toEqual([true]);
   });
 
   it("other member's view is read-only", async () => {
@@ -215,6 +212,49 @@ describe('PackView', () => {
     await waitFor(() => expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false));
     expect(screen.getByText('Alps')).toBeTruthy();
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('keeps the successful tick and reverts the failed one', async () => {
+    setPackedImpl = async (input) => {
+      if (input.itemId === 'b') return { ok: false, error: 'internal' };
+      server = view({}, ['a', 'c']);
+      return { ok: true, data: { ok: true } };
+    };
+    const onChanged = vi.fn();
+    renderView({ onChanged });
+    await screen.findByText('Alps');
+    fireEvent.click(screen.getByLabelText('Old Stove'));
+    fireEvent.click(screen.getByLabelText('Jacket'));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(setPackedCalls().map(([, init]) => init.body.input.itemId)).toEqual(['c', 'b']);
+    expect((screen.getByLabelText('Old Stove') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('clears the overlay when a refreshToken load supersedes the drain re-fetch', async () => {
+    const onChanged = vi.fn();
+    const { rerender } = renderView({ onChanged });
+    await screen.findByText('Alps');
+    let releaseHeld: () => void = () => {};
+    let holdNext = false;
+    const base = invoke.getMockImplementation() as (path: string, init: never) => unknown;
+    invoke.mockImplementation((path: string, init: never) => {
+      if (path === '/packView' && holdNext) {
+        holdNext = false;
+        const snapshot = view({}, ['a', 'b']);
+        return new Promise((resolve) => (releaseHeld = () => resolve({ ok: true, data: snapshot })));
+      }
+      return base(path, init);
+    });
+    holdNext = true;
+    fireEvent.click(screen.getByLabelText('Jacket'));
+    await waitFor(() => expect(holdNext).toBe(false));
+    // server does not actually hold b: the superseding load must revert the optimistic tick
+    rerender(<PackView ctx={ctx} memberId={7} refreshToken={1} onChanged={onChanged} />);
+    await waitFor(() => expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false));
+    releaseHeld();
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false);
   });
 
   it('reloads on refreshToken without clearing the view', async () => {

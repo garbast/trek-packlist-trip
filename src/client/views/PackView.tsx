@@ -24,6 +24,7 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
   const counter = useRef(0);
   const desired = useRef(new Map<string, boolean>());
   const running = useRef(false);
+  const lastSent = useRef(new Map<string, boolean>());
   const live = useRef({ ctx, onChanged, tripId, memberId });
   live.current = { ctx, onChanged, tripId, memberId };
 
@@ -39,7 +40,11 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
       return true;
     }
     setLoadError(null);
-    if (result.data.memberId === memberId) setLoaded(result.data);
+    if (result.data.memberId === memberId) {
+      setLoaded(result.data);
+      // Whichever load lands while the queue is idle is authoritative; a click in flight keeps its own state.
+      if (!running.current && desired.current.size === 0) setOverlay({});
+    }
     return true;
   }, [tripId, memberId]);
 
@@ -64,6 +69,7 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
     while (desired.current.size > 0 && !stale()) {
       const [itemId, packed] = desired.current.entries().next().value as [string, boolean];
       desired.current.delete(itemId);
+      if (lastSent.current.get(itemId) === packed) continue;
       const result = await call<{ ok: true }>('setPacked', { tripId, itemId, packed }, live.current.ctx);
       if (stale()) break;
       if (!result.ok) {
@@ -71,16 +77,16 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
         desired.current.clear();
         break;
       }
+      lastSent.current.set(itemId, packed);
       sent = true;
     }
     running.current = false;
+    lastSent.current.clear();
     if (stale()) return;
     if (failure) setTickError(failure);
-    const fresh = await load();
-    if (stale() || !fresh) return;
-    // A click during the re-fetch has restarted the worker and keeps its own optimistic state.
-    if (!running.current && desired.current.size === 0) setOverlay({});
-    if (sent && !failure) live.current.onChanged();
+    await load();
+    if (stale()) return;
+    if (sent) live.current.onChanged();
   }, [tripId, memberId, load]);
 
   const toggle = (itemId: string, packed: boolean) => {
