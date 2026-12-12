@@ -4,9 +4,9 @@ Trip tab for [Gear Closet](https://github.com/garbast/trek-packlist) (`trek-pack
 
 ## What it does
 
-The plugin adds a trip tab named "Gear". By default it sits directly after Lists (position 4); with other addons enabled it may land one slot off. The tab has a member sidebar listing everyone on the trip, each with a packing progress bar and the count of packed items. The sidebar reloads when the tab regains focus and via the Refresh button.
+The plugin adds a trip tab named "Gear". By default it sits directly after Lists (position 4); with other addons enabled it may land one slot off. The tab has a member sidebar listing everyone on the trip, each with a packing progress bar and the count of packed items. The sidebar reloads when the tab becomes visible again and via the Refresh button.
 
-Selecting a member shows the list assigned to that member for this trip, grouped by category. Each category shows its weight, and the view shows total weight, worn weight, pack weight and total price. Prices are converted into your own TREK currency, and weights follow your distance unit setting (metric or imperial), so no plugin setting is needed for either. Only you can tick items on your own list; other members' lists are read-only. If you have not picked a list yet, a picker offers the lists you may use, and you can change the assignment later. A member without an assignment shows "no list yet" (guests always stay at that state). If the assigned list was deleted or its sharing was revoked, the view shows "list no longer available".
+Selecting a member shows the list assigned to that member for this trip, grouped by category. Each category shows its weight, and the view shows total weight, worn weight, pack weight and total price. Prices are converted into your own TREK currency; when an exchange rate is missing, amounts are not converted and totals are shown per currency. Weights follow your distance unit setting (metric or imperial), so no plugin setting is needed for either. Only you can tick items on your own list; other members' lists are read-only. If you have not picked a list yet, a picker offers the lists you may use, and you can change the assignment later. A member without an assignment shows "no list yet". Trip guests without a TREK login appear in the member list but cannot pick a list, so they stay at "no list yet"; nobody can assign or tick for someone else. If a shared list is revoked, the view shows "list no longer available" and the member can pick another list. If a list is deleted, its assignments are removed and the member returns to "no list yet".
 
 All data is read from and written to Gear Closet through the plugin's declared dependency. Gear Closet (`trek-packlist`, version 0.1.0 or newer below 2.0.0) must be installed and enabled, otherwise the tab shows a notice.
 
@@ -24,7 +24,7 @@ This plugin declares no permissions. It reaches data only through its declared d
 
 1. Install and enable Gear Closet (`trek-packlist`) first, then install this plugin. It requires TREK 5.3.0 or newer.
 2. In the instance settings of Gear Closet, run the action "Generate bridge secret". Copy the generated value and paste the same value into the `bridgeSecret` setting of both `trek-packlist` and `trek-packlist-trip`. Without it, the tab shows a notice instead of lists.
-3. Open a trip. The "Gear" tab appears after Lists.
+3. Open a trip. With TREK's Lists (packing) addon enabled, the "Gear" tab lands directly after Lists; otherwise it sits at position 4 among the other tabs.
 
 Currency and units follow each user's own TREK settings.
 
