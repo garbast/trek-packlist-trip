@@ -1258,10 +1258,40 @@
     if (!ctx || ctx.tripId === null) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
     return /* @__PURE__ */ a3(TripShell, { ctx }, ctx.tripId);
   }
+  function usePolling(onPoll) {
+    const latest = _2(onPoll);
+    latest.current = onPoll;
+    y2(() => {
+      let frameVisible = trek.isVisible?.() ?? true;
+      let timer = null;
+      const shown = () => frameVisible && document.visibilityState !== "hidden";
+      const sync = () => {
+        if (shown() && timer === null) timer = setInterval(() => latest.current(), POLL_MS);
+        if (!shown() && timer !== null) {
+          clearInterval(timer);
+          timer = null;
+        }
+      };
+      const offFrame = trek.onVisibility?.((visible) => {
+        const wasShown = shown();
+        frameVisible = visible;
+        sync();
+        if (!wasShown && shown()) latest.current();
+      });
+      document.addEventListener("visibilitychange", sync);
+      sync();
+      return () => {
+        offFrame?.();
+        document.removeEventListener("visibilitychange", sync);
+        if (timer !== null) clearInterval(timer);
+      };
+    }, []);
+  }
   function TripShell({ ctx }) {
     const [selectedId, setSelectedId] = s2(null);
     const [refreshToken, setRefreshToken] = s2(0);
     const [live, setLive] = s2(null);
+    usePolling(() => setRefreshToken((n2) => n2 + 1));
     return /* @__PURE__ */ a3("div", { class: "trek-scroll", children: /* @__PURE__ */ a3("div", { class: "trek-cluster gc-shell", style: "align-items:flex-start;gap:16px;padding:16px", children: [
       /* @__PURE__ */ a3(
         MemberSidebar,
@@ -1287,6 +1317,7 @@
       ) })
     ] }) });
   }
+  var POLL_MS;
   var init_app = __esm({
     "src/client/app.tsx"() {
       "use strict";
@@ -1296,6 +1327,7 @@
       init_MemberSidebar();
       init_PackView();
       init_jsxRuntime();
+      POLL_MS = 3e4;
     }
   });
 

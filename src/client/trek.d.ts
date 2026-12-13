@@ -17,6 +17,9 @@ export interface TrekHostContext {
 export interface TrekBridge {
   onContext(cb: (ctx: TrekHostContext) => void): () => void;
   invoke(sub: string, opts?: { method?: string; body?: unknown }): Promise<unknown>;
+  /** Whether the frame is on screen (another TREK tab or the app in the background hides it). */
+  isVisible?(): boolean;
+  onVisibility?(cb: (visible: boolean) => void): () => void;
   session: {
     get(key: string): Promise<unknown>;
     set(key: string, value: unknown): Promise<unknown>;

@@ -5,6 +5,7 @@ import { App } from '../../src/client/app';
 import { setLanguage } from '../../src/client/i18n';
 
 let invoke: ReturnType<typeof vi.fn>;
+let visibilityHandlers: Array<(visible: boolean) => void>;
 
 const members = [{ userId: 7, name: 'Ben', assignment: null, progress: null }];
 const packView = {
@@ -17,8 +18,13 @@ beforeEach(() => {
     if (path === '/packView') return { ok: true, data: packView };
     return { ok: false, error: 'internal' };
   });
+  visibilityHandlers = [];
   (globalThis as { trek?: unknown }).trek = {
     invoke,
+    onVisibility: (cb: (visible: boolean) => void) => {
+      visibilityHandlers.push(cb);
+      return () => visibilityHandlers.splice(visibilityHandlers.indexOf(cb), 1);
+    },
     session: { get: async () => undefined, set: async () => undefined },
     onContext: (cb: (ctx: unknown) => void) => {
       cb({ tripId: '1', userId: '7', locale: 'en-US' });
@@ -29,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   setLanguage('en');
   delete (globalThis as { trek?: unknown }).trek;
 });
@@ -125,5 +132,71 @@ describe('App ticks', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(count('/packView')).toBe(2);
     expect(bars('1 of 2 packed')).toHaveLength(2);
+  });
+});
+
+describe('App polling', () => {
+  const setDocumentHidden = (hidden: boolean) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  });
+
+  afterEach(() => {
+    delete (document as { visibilityState?: unknown }).visibilityState;
+  });
+
+  const tick = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  it('reloads the sidebar and the pack view every 30 seconds', async () => {
+    render(<App />);
+    await waitFor(() => expect(count('/packView')).toBe(1));
+    tick(29_999);
+    expect(count('/overview')).toBe(1);
+    tick(1);
+    await waitFor(() => expect(count('/overview')).toBe(2));
+    await waitFor(() => expect(count('/packView')).toBe(2));
+    tick(30_000);
+    await waitFor(() => expect(count('/overview')).toBe(3));
+  });
+
+  it('does not poll while the document is hidden', async () => {
+    render(<App />);
+    await waitFor(() => expect(count('/packView')).toBe(1));
+    setDocumentHidden(true);
+    tick(90_000);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(count('/overview')).toBe(1);
+  });
+
+  it('pauses while the frame is off screen and reloads once it is back', async () => {
+    render(<App />);
+    await waitFor(() => expect(count('/packView')).toBe(1));
+    act(() => visibilityHandlers.forEach((cb) => cb(false)));
+    tick(90_000);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(count('/overview')).toBe(1);
+    act(() => visibilityHandlers.forEach((cb) => cb(true)));
+    await waitFor(() => expect(count('/overview')).toBe(2));
+    tick(30_000);
+    await waitFor(() => expect(count('/overview')).toBe(3));
+  });
+
+  it('stops polling after unmount', async () => {
+    const { unmount } = render(<App />);
+    await waitFor(() => expect(count('/packView')).toBe(1));
+    unmount();
+    tick(60_000);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(count('/overview')).toBe(1);
+    expect(visibilityHandlers).toHaveLength(0);
   });
 });
