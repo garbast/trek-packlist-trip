@@ -279,7 +279,9 @@ function Group({
               <th scope="col">{t('pack.col.worn')}</th>
               <th scope="col" class="num">{t('pack.col.weight')}</th>
               <th scope="col" class="num">{t('pack.col.price')}</th>
-              <th scope="col">{t('pack.col.actions')}</th>
+              <th scope="col" class="center">
+                {t('pack.col.actions')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -359,7 +361,7 @@ function EntryRow({
       <td class="num">
         <LinePrice price={entry.price} quantity={entry.quantity} ctx={ctx} />
       </td>
-      <td>
+      <td class="center">
         {canTick ? (
           <input
             type="checkbox"

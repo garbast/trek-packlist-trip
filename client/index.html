@@ -14,6 +14,9 @@
     .gc-table { width: 100%; table-layout: fixed; border-spacing: 0; }
     .gc-table th, .gc-table td { overflow-wrap: anywhere; padding-inline: 8px; text-align: start; }
     .gc-table .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .gc-table .center { text-align: center; }
+    /* Item rows: at least 40px high with 4px above and below (heights act as minimums in tables). */
+    .gc-card .gc-table tbody td { height: 40px; padding-block: 4px; }
     .gc-table col.col-name { width: 30%; }
     .gc-table col.col-product { width: 70%; }
     .gc-table col.col-qty { width: 5em; }
@@ -1141,7 +1144,7 @@
           /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.worn") }),
           /* @__PURE__ */ a3("th", { scope: "col", class: "num", children: t3("pack.col.weight") }),
           /* @__PURE__ */ a3("th", { scope: "col", class: "num", children: t3("pack.col.price") }),
-          /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.actions") })
+          /* @__PURE__ */ a3("th", { scope: "col", class: "center", children: t3("pack.col.actions") })
         ] }) }),
         /* @__PURE__ */ a3("tbody", { children: group.entries.map((entry) => /* @__PURE__ */ a3(
           EntryRow,
@@ -1194,7 +1197,7 @@
       /* @__PURE__ */ a3("td", { children: entry.wornQuantity }),
       /* @__PURE__ */ a3("td", { class: "num", children: weight(entry.lineWeightCg, ctx) }),
       /* @__PURE__ */ a3("td", { class: "num", children: /* @__PURE__ */ a3(LinePrice, { price: entry.price, quantity: entry.quantity, ctx }) }),
-      /* @__PURE__ */ a3("td", { children: canTick ? /* @__PURE__ */ a3(
+      /* @__PURE__ */ a3("td", { class: "center", children: canTick ? /* @__PURE__ */ a3(
         "input",
         {
           type: "checkbox",

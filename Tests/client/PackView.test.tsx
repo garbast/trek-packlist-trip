@@ -137,6 +137,8 @@ describe('PackView', () => {
     const tent = screen.getByText('Tent').closest('tr')!;
     expect(texts(tent).slice(1, 6)).toEqual(['MSR / Hubba', '2', '0', '2.50 kg', '€200.00']);
     expect(within(tent.cells[6]!).getByRole('checkbox', { name: 'Tent' })).toBeTruthy();
+    expect(tent.cells[6]!.classList.contains('center')).toBe(true);
+    expect(within(shelter).getByRole('columnheader', { name: 'Actions' }).classList.contains('center')).toBe(true);
     const jacket = screen.getByText('Jacket').closest('tr')!;
     expect(texts(jacket).slice(2, 4)).toEqual(['3', '1']);
 

@@ -14,6 +14,9 @@
     .gc-table { width: 100%; table-layout: fixed; border-spacing: 0; }
     .gc-table th, .gc-table td { overflow-wrap: anywhere; padding-inline: 8px; text-align: start; }
     .gc-table .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .gc-table .center { text-align: center; }
+    /* Item rows: at least 40px high with 4px above and below (heights act as minimums in tables). */
+    .gc-card .gc-table tbody td { height: 40px; padding-block: 4px; }
     .gc-table col.col-name { width: 30%; }
     .gc-table col.col-product { width: 70%; }
     .gc-table col.col-qty { width: 5em; }
