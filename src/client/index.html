@@ -9,6 +9,15 @@
     /* In fill mode the design kit anchors the body at 100%, which only resolves when
        html and the mount point have a height too; .trek-scroll then scrolls the tab. */
     html[data-fill], html[data-fill] #app { height: 100%; }
+    /* Weight and price columns shared by item rows, group headers and the totals card,
+       so the values line up across all cards. */
+    .pack-row { display: flex; align-items: flex-start; gap: 12px; }
+    .pack-col-main { flex: 1; min-width: 0; }
+    .pack-col-weight, .pack-col-price {
+      flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .pack-col-weight { min-width: 6em; }
+    .pack-col-price { min-width: 7.5em; }
   </style>
 </head>
 <body>

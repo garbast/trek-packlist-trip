@@ -194,37 +194,37 @@ function Body({
         />
       ))}
       <footer class="trek-glass trek-stack" style="padding:12px">
-        <Row label={t('pack.total')} value={weight(totals.weightCg, ctx)} />
-        <Row label={t('pack.wornTotal')} value={weight(totals.wornCg, ctx)} />
-        <Row label={t('pack.packWeight')} value={weight(totals.packCg, ctx)} />
-        <div class="trek-cluster" style="justify-content:space-between">
-          <span>{t('pack.price')}</span>
-          <Prices totals={totals.price} ctx={ctx} />
-        </div>
+        <Row label={t('pack.total')} weightText={weight(totals.weightCg, ctx)} />
+        <Row label={t('pack.wornTotal')} weightText={weight(totals.wornCg, ctx)} />
+        <Row label={t('pack.packWeight')} weightText={weight(totals.packCg, ctx)} />
+        <Row label={t('pack.price')} price={<Prices totals={totals.price} ctx={ctx} />} />
       </footer>
     </>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+/** A totals line: the value sits in the weight or the price column of the item rows. */
+function Row({ label, weightText, price }: { label: string; weightText?: string; price?: ComponentChildren }) {
   return (
-    <div class="trek-cluster" style="justify-content:space-between">
-      <span>{label}</span>
-      <span>{value}</span>
+    <div class="pack-row">
+      <span class="pack-col-main">{label}</span>
+      <span class="pack-col-weight">{weightText}</span>
+      <span class="pack-col-price">{price}</span>
     </div>
   );
 }
 
+/** One line per currency when the totals could not be converted. */
 function Prices({ totals, ctx }: { totals: PriceTotals; ctx: TripCtx }) {
   const lines: Money[] = totals.converted ? [totals.converted] : totals.perCurrency;
   return (
-    <span style="text-align:end">
+    <>
       {lines.map((m) => (
         <span key={m.currency} style="display:block">
           {money(m.cents, m.currency, ctx)}
         </span>
       ))}
-    </span>
+    </>
   );
 }
 
@@ -243,10 +243,10 @@ function Group({
 }) {
   return (
     <div class="trek-glass trek-stack" style="padding:12px">
-      <div class="trek-cluster" style="justify-content:space-between">
-        <h3 class="trek-subtitle">{group.name ?? t('pack.uncategorized')}</h3>
-        <span class="trek-muted">
-          {weight(group.weightCg, ctx)}
+      <div class="pack-row" style="align-items:baseline">
+        <h3 class="trek-subtitle pack-col-main">{group.name ?? t('pack.uncategorized')}</h3>
+        <span class="trek-muted pack-col-weight">{weight(group.weightCg, ctx)}</span>
+        <span class="trek-muted pack-col-price">
           <Prices totals={group.price} ctx={ctx} />
         </span>
       </div>
@@ -292,7 +292,7 @@ function EntryRow({
   onToggle(itemId: string, packed: boolean): void;
 }) {
   return (
-    <li class="trek-cluster" style={`align-items:flex-start${entry.archived ? ';opacity:0.6' : ''}`}>
+    <li class="pack-row" style={entry.archived ? 'opacity:0.6' : undefined}>
       {canTick ? (
         <input
           type="checkbox"
@@ -309,7 +309,7 @@ function EntryRow({
           {packed ? '✓' : ''}
         </span>
       )}
-      <span style="flex:1;min-width:0">
+      <span class="pack-col-main">
         <span>
           {entry.quantity} ×{' '}
           <strong>{entry.name}</strong>
@@ -336,8 +336,10 @@ function EntryRow({
           <div class="trek-muted">{[entry.manufacturer, entry.product].filter(Boolean).join(' · ')}</div>
         )}
       </span>
-      <span>{weight(entry.lineWeightCg, ctx)}</span>
-      <LinePrice price={entry.price} quantity={entry.quantity} ctx={ctx} />
+      <span class="pack-col-weight">{weight(entry.lineWeightCg, ctx)}</span>
+      <span class="pack-col-price">
+        <LinePrice price={entry.price} quantity={entry.quantity} ctx={ctx} />
+      </span>
     </li>
   );
 }

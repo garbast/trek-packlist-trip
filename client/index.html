@@ -9,6 +9,15 @@
     /* In fill mode the design kit anchors the body at 100%, which only resolves when
        html and the mount point have a height too; .trek-scroll then scrolls the tab. */
     html[data-fill], html[data-fill] #app { height: 100%; }
+    /* Weight and price columns shared by item rows, group headers and the totals card,
+       so the values line up across all cards. */
+    .pack-row { display: flex; align-items: flex-start; gap: 12px; }
+    .pack-col-main { flex: 1; min-width: 0; }
+    .pack-col-weight, .pack-col-price {
+      flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .pack-col-weight { min-width: 6em; }
+    .pack-col-price { min-width: 7.5em; }
   </style>
 </head>
 <body>
@@ -1056,25 +1065,23 @@
         group.name ?? ""
       )),
       /* @__PURE__ */ a3("footer", { class: "trek-glass trek-stack", style: "padding:12px", children: [
-        /* @__PURE__ */ a3(Row, { label: t3("pack.total"), value: weight(totals.weightCg, ctx) }),
-        /* @__PURE__ */ a3(Row, { label: t3("pack.wornTotal"), value: weight(totals.wornCg, ctx) }),
-        /* @__PURE__ */ a3(Row, { label: t3("pack.packWeight"), value: weight(totals.packCg, ctx) }),
-        /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
-          /* @__PURE__ */ a3("span", { children: t3("pack.price") }),
-          /* @__PURE__ */ a3(Prices, { totals: totals.price, ctx })
-        ] })
+        /* @__PURE__ */ a3(Row, { label: t3("pack.total"), weightText: weight(totals.weightCg, ctx) }),
+        /* @__PURE__ */ a3(Row, { label: t3("pack.wornTotal"), weightText: weight(totals.wornCg, ctx) }),
+        /* @__PURE__ */ a3(Row, { label: t3("pack.packWeight"), weightText: weight(totals.packCg, ctx) }),
+        /* @__PURE__ */ a3(Row, { label: t3("pack.price"), price: /* @__PURE__ */ a3(Prices, { totals: totals.price, ctx }) })
       ] })
     ] });
   }
-  function Row({ label, value }) {
-    return /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
-      /* @__PURE__ */ a3("span", { children: label }),
-      /* @__PURE__ */ a3("span", { children: value })
+  function Row({ label, weightText, price }) {
+    return /* @__PURE__ */ a3("div", { class: "pack-row", children: [
+      /* @__PURE__ */ a3("span", { class: "pack-col-main", children: label }),
+      /* @__PURE__ */ a3("span", { class: "pack-col-weight", children: weightText }),
+      /* @__PURE__ */ a3("span", { class: "pack-col-price", children: price })
     ] });
   }
   function Prices({ totals, ctx }) {
     const lines = totals.converted ? [totals.converted] : totals.perCurrency;
-    return /* @__PURE__ */ a3("span", { style: "text-align:end", children: lines.map((m3) => /* @__PURE__ */ a3("span", { style: "display:block", children: money(m3.cents, m3.currency, ctx) }, m3.currency)) });
+    return /* @__PURE__ */ a3($, { children: lines.map((m3) => /* @__PURE__ */ a3("span", { style: "display:block", children: money(m3.cents, m3.currency, ctx) }, m3.currency)) });
   }
   function Group({
     group,
@@ -1084,12 +1091,10 @@
     onToggle
   }) {
     return /* @__PURE__ */ a3("div", { class: "trek-glass trek-stack", style: "padding:12px", children: [
-      /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
-        /* @__PURE__ */ a3("h3", { class: "trek-subtitle", children: group.name ?? t3("pack.uncategorized") }),
-        /* @__PURE__ */ a3("span", { class: "trek-muted", children: [
-          weight(group.weightCg, ctx),
-          /* @__PURE__ */ a3(Prices, { totals: group.price, ctx })
-        ] })
+      /* @__PURE__ */ a3("div", { class: "pack-row", style: "align-items:baseline", children: [
+        /* @__PURE__ */ a3("h3", { class: "trek-subtitle pack-col-main", children: group.name ?? t3("pack.uncategorized") }),
+        /* @__PURE__ */ a3("span", { class: "trek-muted pack-col-weight", children: weight(group.weightCg, ctx) }),
+        /* @__PURE__ */ a3("span", { class: "trek-muted pack-col-price", children: /* @__PURE__ */ a3(Prices, { totals: group.price, ctx }) })
       ] }),
       /* @__PURE__ */ a3("ul", { class: "trek-stack", style: "list-style:none;margin:0;padding:0", children: group.entries.map((entry) => /* @__PURE__ */ a3(
         EntryRow,
@@ -1118,7 +1123,7 @@
     packed,
     onToggle
   }) {
-    return /* @__PURE__ */ a3("li", { class: "trek-cluster", style: `align-items:flex-start${entry.archived ? ";opacity:0.6" : ""}`, children: [
+    return /* @__PURE__ */ a3("li", { class: "pack-row", style: entry.archived ? "opacity:0.6" : void 0, children: [
       canTick ? /* @__PURE__ */ a3(
         "input",
         {
@@ -1136,7 +1141,7 @@
           children: packed ? "\u2713" : ""
         }
       ),
-      /* @__PURE__ */ a3("span", { style: "flex:1;min-width:0", children: [
+      /* @__PURE__ */ a3("span", { class: "pack-col-main", children: [
         /* @__PURE__ */ a3("span", { children: [
           entry.quantity,
           " \xD7",
@@ -1157,8 +1162,8 @@
         ] }),
         (entry.manufacturer || entry.product) && /* @__PURE__ */ a3("div", { class: "trek-muted", children: [entry.manufacturer, entry.product].filter(Boolean).join(" \xB7 ") })
       ] }),
-      /* @__PURE__ */ a3("span", { children: weight(entry.lineWeightCg, ctx) }),
-      /* @__PURE__ */ a3(LinePrice, { price: entry.price, quantity: entry.quantity, ctx })
+      /* @__PURE__ */ a3("span", { class: "pack-col-weight", children: weight(entry.lineWeightCg, ctx) }),
+      /* @__PURE__ */ a3("span", { class: "pack-col-price", children: /* @__PURE__ */ a3(LinePrice, { price: entry.price, quantity: entry.quantity, ctx }) })
     ] });
   }
   var init_PackView = __esm({

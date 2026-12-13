@@ -126,6 +126,33 @@ describe('PackView', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(3);
   });
 
+  // Weight and price sit in two fixed columns shared by item rows, group headers and the
+  // totals card, so the values line up across all cards.
+  it('puts weight and price of items, group headers and totals into shared columns', async () => {
+    const { container } = renderView();
+    await screen.findByText('Alps');
+    const cells = (row: Element) => ({
+      weight: row.querySelector(':scope > .pack-col-weight')?.textContent ?? null,
+      price: row.querySelector(':scope > .pack-col-price')?.textContent ?? null,
+    });
+    const rowOf = (text: string) => screen.getByText(text).closest('.pack-row')!;
+
+    expect(cells(rowOf('Tent'))).toEqual({ weight: expect.stringMatching(/kg$/), price: '€200.00' });
+    const shelter = cells(rowOf('Shelter'));
+    expect(shelter.weight).toMatch(/kg$/);
+    expect(shelter.price).toBe('€200.00');
+    expect(cells(rowOf('Uncategorized')).price).toBe('€10.00$20.00');
+
+    const footer = within(screen.getByRole('contentinfo'));
+    for (const label of ['Total', 'Worn', 'Pack weight']) {
+      const row = cells(footer.getByText(label).closest('.pack-row')!);
+      expect(row.weight).toMatch(/g$/);
+      expect(row.price).toBe('');
+    }
+    expect(cells(footer.getByText('Price').closest('.pack-row')!)).toEqual({ weight: '', price: '€210.00$20.00' });
+    expect(container.querySelectorAll('.pack-row').length).toBe(3 + 2 + 4);
+  });
+
   it('shows per-currency totals when converted is null', async () => {
     renderView();
     await screen.findByText('Alps');
