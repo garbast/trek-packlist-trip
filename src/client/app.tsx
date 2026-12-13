@@ -28,26 +28,30 @@ function TripShell({ ctx }: { ctx: TripCtx }) {
   // Bumped after ticks, assignments, Refresh and visibility changes so sidebar and pack view re-fetch.
   const [refreshToken, setRefreshToken] = useState(0);
 
+  // The host gives the tab a fixed-height frame and the design kit locks the body in
+  // that case, so the tab scrolls its own content (.trek-scroll applies only then).
   return (
-    <div class="trek-cluster" style="align-items:flex-start;gap:16px;padding:16px">
-      <MemberSidebar
-        ctx={ctx}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        refreshToken={refreshToken}
-        onRefresh={() => setRefreshToken((n) => n + 1)}
-      />
-      <main style="flex:1;min-width:0">
-        {selectedId !== null && (
-          <PackView
-            key={selectedId}
-            ctx={ctx}
-            memberId={selectedId}
-            refreshToken={refreshToken}
-            onChanged={() => setRefreshToken((n) => n + 1)}
-          />
-        )}
-      </main>
+    <div class="trek-scroll">
+      <div class="trek-cluster" style="align-items:flex-start;gap:16px;padding:16px">
+        <MemberSidebar
+          ctx={ctx}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          refreshToken={refreshToken}
+          onRefresh={() => setRefreshToken((n) => n + 1)}
+        />
+        <main style="flex:1;min-width:0">
+          {selectedId !== null && (
+            <PackView
+              key={selectedId}
+              ctx={ctx}
+              memberId={selectedId}
+              refreshToken={refreshToken}
+              onChanged={() => setRefreshToken((n) => n + 1)}
+            />
+          )}
+        </main>
+      </div>
     </div>
   );
 }
