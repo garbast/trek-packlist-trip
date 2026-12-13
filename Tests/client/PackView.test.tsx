@@ -107,13 +107,11 @@ const renderView = (props: Partial<Parameters<typeof PackView>[0]> = {}) =>
 const setPackedCalls = () => invoke.mock.calls.filter(([p]) => p === '/setPacked');
 
 describe('PackView', () => {
-  it('renders groups, totals and the worn marker', async () => {
+  it('renders groups, totals, badges and the progress', async () => {
     renderView();
     await screen.findByText('Alps');
-    expect(screen.getByText('Shelter')).toBeTruthy();
-    expect(screen.getByText('Uncategorized')).toBeTruthy();
-    expect(screen.getByText('MSR · Hubba')).toBeTruthy();
-    expect(screen.getByText('1 worn')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Shelter' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Uncategorized' })).toBeTruthy();
     expect(screen.getByText('archived')).toBeTruthy();
     expect(screen.getByText('Anna')).toBeTruthy();
     expect(screen.getByText('Edit this list on the Gear Closet page')).toBeTruthy();
@@ -126,31 +124,41 @@ describe('PackView', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(3);
   });
 
-  // Weight and price sit in two fixed columns shared by item rows, group headers and the
-  // totals card, so the values line up across all cards.
-  it('puts weight and price of items, group headers and totals into shared columns', async () => {
+  // Same table as the Gear Closet list: name, manufacturer / product, qty, worn, weight,
+  // price, and the tick in the actions column; group sums and totals share the columns.
+  it('lays the groups out like the Gear Closet list, tick in the actions column', async () => {
     const { container } = renderView();
     await screen.findByText('Alps');
-    const cells = (row: Element) => ({
-      weight: row.querySelector(':scope > .pack-col-weight')?.textContent ?? null,
-      price: row.querySelector(':scope > .pack-col-price')?.textContent ?? null,
-    });
-    const rowOf = (text: string) => screen.getByText(text).closest('.pack-row')!;
+    const shelter = screen.getByRole('region', { name: 'Shelter' });
+    expect(within(shelter).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Item', 'Manufacturer / product', 'Qty', 'Worn', 'Weight', 'Price', 'Actions',
+    ]);
+    const texts = (row: HTMLTableRowElement) => [...row.cells].map((c) => c.textContent);
+    const tent = screen.getByText('Tent').closest('tr')!;
+    expect(texts(tent).slice(1, 6)).toEqual(['MSR / Hubba', '2', '0', '2.50 kg', '€200.00']);
+    expect(within(tent.cells[6]!).getByRole('checkbox', { name: 'Tent' })).toBeTruthy();
+    const jacket = screen.getByText('Jacket').closest('tr')!;
+    expect(texts(jacket).slice(2, 4)).toEqual(['3', '1']);
 
-    expect(cells(rowOf('Tent'))).toEqual({ weight: expect.stringMatching(/kg$/), price: '€200.00' });
-    const shelter = cells(rowOf('Shelter'));
-    expect(shelter.weight).toMatch(/kg$/);
-    expect(shelter.price).toBe('€200.00');
-    expect(cells(rowOf('Uncategorized')).price).toBe('€10.00$20.00');
+    const sums = (region: HTMLElement) => texts(region.querySelector('tfoot tr')!);
+    expect(sums(shelter).slice(1, 3)).toEqual(['2.50 kg', '€200.00']);
+    expect(sums(screen.getByRole('region', { name: 'Uncategorized' })).slice(1, 3)).toEqual(['300 g', '€10.00$20.00']);
 
-    const footer = within(screen.getByRole('contentinfo'));
-    for (const label of ['Total', 'Worn', 'Pack weight']) {
-      const row = cells(footer.getByText(label).closest('.pack-row')!);
-      expect(row.weight).toMatch(/g$/);
-      expect(row.price).toBe('');
-    }
-    expect(cells(footer.getByText('Price').closest('.pack-row')!)).toEqual({ weight: '', price: '€210.00$20.00' });
-    expect(container.querySelectorAll('.pack-row').length).toBe(3 + 2 + 4);
+    const layout = (table: Element | null) => [...(table?.querySelectorAll('colgroup > col') ?? [])].map((c) => c.className);
+    const tables = [...container.querySelectorAll('table')];
+    expect(tables).toHaveLength(3);
+    for (const table of tables) expect(layout(table)).toEqual(layout(tables[0]!));
+
+    const footer = screen.getByRole('contentinfo');
+    const total = (label: string) => {
+      const tr = [...footer.querySelectorAll('tr')].find((r) => r.cells[0]?.textContent === label)!;
+      expect(tr.cells[0]!.colSpan).toBe(4);
+      return texts(tr).slice(1, 3);
+    };
+    expect(total('Total')).toEqual(['2.80 kg', '']);
+    expect(total('Worn')).toEqual(['100 g', '']);
+    expect(total('Pack weight')).toEqual(['2.70 kg', '']);
+    expect(total('Price')).toEqual(['', '€210.00$20.00']);
   });
 
   it('shows per-currency totals when converted is null', async () => {

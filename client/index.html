@@ -9,22 +9,27 @@
     /* In fill mode the design kit anchors the body at 100%, which only resolves when
        html and the mount point have a height too; .trek-scroll then scrolls the tab. */
     html[data-fill], html[data-fill] #app { height: 100%; }
-    /* Weight and price columns shared by item rows, group headers and the totals card,
-       so the values line up across all cards. */
-    .pack-row { display: flex; align-items: flex-start; gap: 12px; }
-    .pack-col-main { flex: 1; min-width: 0; }
-    .pack-group-title { margin-block: 0 0.5rem; }
+    /* Group and totals tables share fixed column widths (as in the Gear Closet list),
+       so the columns line up from one card to the next. */
+    .gc-table { width: 100%; table-layout: fixed; border-spacing: 0; }
+    .gc-table th, .gc-table td { overflow-wrap: anywhere; padding-inline: 8px; text-align: start; }
+    .gc-table .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .gc-table col.col-name { width: 30%; }
+    .gc-table col.col-product { width: 70%; }
+    .gc-table col.col-qty { width: 5em; }
+    .gc-table col.col-weight { width: 6.5em; }
+    .gc-table col.col-price { width: 7.5em; }
+    .gc-table col.col-actions { width: 8em; }
+    .gc-table-wrap { overflow-x: auto; }
+    /* Narrow screens scroll the table sideways instead of squeezing the columns. */
+    .gc-table { min-width: 48em; }
+    .gc-group-title { margin-block: 0 0.5rem; padding-inline: 8px; }
     /* Phones: the member list sits above the pack view instead of beside it. */
     @media (max-width: 720px) {
       .gc-shell { flex-direction: column; align-items: stretch !important; }
       /* Without this the column grows to the widest table instead of scrolling it. */
       .gc-shell > * { max-width: 100%; }
     }
-    .pack-col-weight, .pack-col-price {
-      flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums;
-    }
-    .pack-col-weight { min-width: 6em; }
-    .pack-col-price { min-width: 7.5em; }
   </style>
 </head>
 <body>
@@ -485,7 +490,13 @@
         "pack.uncategorized": "Uncategorized",
         "pack.noList": "no list yet",
         "pack.unavailable": "list no longer available",
-        "pack.worn": "{count} worn",
+        "pack.col.name": "Item",
+        "pack.col.product": "Manufacturer / product",
+        "pack.col.quantity": "Qty",
+        "pack.col.worn": "Worn",
+        "pack.col.weight": "Weight",
+        "pack.col.price": "Price",
+        "pack.col.actions": "Actions",
         "pack.archived": "archived",
         "pack.total": "Total",
         "pack.wornTotal": "Worn",
@@ -518,7 +529,13 @@
         "pack.uncategorized": "Ohne Kategorie",
         "pack.noList": "noch keine Liste",
         "pack.unavailable": "Liste nicht mehr verf\xFCgbar",
-        "pack.worn": "{count} getragen",
+        "pack.col.name": "Gegenstand",
+        "pack.col.product": "Hersteller / Produkt",
+        "pack.col.quantity": "Anz.",
+        "pack.col.worn": "Getragen",
+        "pack.col.weight": "Gewicht",
+        "pack.col.price": "Preis",
+        "pack.col.actions": "Aktionen",
         "pack.archived": "archiviert",
         "pack.total": "Gesamt",
         "pack.wornTotal": "Getragen",
@@ -1071,19 +1088,34 @@
         },
         group.name ?? ""
       )),
-      /* @__PURE__ */ a3("footer", { class: "trek-glass trek-stack", style: "padding:12px", children: [
-        /* @__PURE__ */ a3(Row, { label: t3("pack.total"), weightText: weight(totals.weightCg, ctx) }),
-        /* @__PURE__ */ a3(Row, { label: t3("pack.wornTotal"), weightText: weight(totals.wornCg, ctx) }),
-        /* @__PURE__ */ a3(Row, { label: t3("pack.packWeight"), weightText: weight(totals.packCg, ctx) }),
-        /* @__PURE__ */ a3(Row, { label: t3("pack.price"), price: /* @__PURE__ */ a3(Prices, { totals: totals.price, ctx }) })
-      ] })
+      /* @__PURE__ */ a3("footer", { class: "trek-glass", style: "padding:12px", children: /* @__PURE__ */ a3("div", { class: "gc-table-wrap", children: /* @__PURE__ */ a3("table", { class: "trek-table gc-table", children: [
+        /* @__PURE__ */ a3(Columns, {}),
+        /* @__PURE__ */ a3("tbody", { children: [
+          /* @__PURE__ */ a3(TotalsRow, { label: t3("pack.total"), weightText: weight(totals.weightCg, ctx) }),
+          /* @__PURE__ */ a3(TotalsRow, { label: t3("pack.wornTotal"), weightText: weight(totals.wornCg, ctx) }),
+          /* @__PURE__ */ a3(TotalsRow, { label: t3("pack.packWeight"), weightText: weight(totals.packCg, ctx) }),
+          /* @__PURE__ */ a3(TotalsRow, { label: t3("pack.price"), price: /* @__PURE__ */ a3(Prices, { totals: totals.price, ctx }) })
+        ] })
+      ] }) }) })
     ] });
   }
-  function Row({ label, weightText, price }) {
-    return /* @__PURE__ */ a3("div", { class: "pack-row", children: [
-      /* @__PURE__ */ a3("span", { class: "pack-col-main", children: label }),
-      /* @__PURE__ */ a3("span", { class: "pack-col-weight", children: weightText }),
-      /* @__PURE__ */ a3("span", { class: "pack-col-price", children: price })
+  function Columns() {
+    return /* @__PURE__ */ a3("colgroup", { children: [
+      /* @__PURE__ */ a3("col", { class: "col-name" }),
+      /* @__PURE__ */ a3("col", { class: "col-product" }),
+      /* @__PURE__ */ a3("col", { class: "col-qty" }),
+      /* @__PURE__ */ a3("col", { class: "col-qty" }),
+      /* @__PURE__ */ a3("col", { class: "col-weight" }),
+      /* @__PURE__ */ a3("col", { class: "col-price" }),
+      /* @__PURE__ */ a3("col", { class: "col-actions" })
+    ] });
+  }
+  function TotalsRow({ label, weightText, price }) {
+    return /* @__PURE__ */ a3("tr", { children: [
+      /* @__PURE__ */ a3("td", { colSpan: 4, children: label }),
+      /* @__PURE__ */ a3("td", { class: "num", children: weightText }),
+      /* @__PURE__ */ a3("td", { class: "num", children: price }),
+      /* @__PURE__ */ a3("td", {})
     ] });
   }
   function Prices({ totals, ctx }) {
@@ -1097,23 +1129,38 @@
     isPacked,
     onToggle
   }) {
-    return /* @__PURE__ */ a3("div", { class: "trek-glass trek-stack", style: "padding:12px", children: [
-      /* @__PURE__ */ a3("div", { class: "pack-row", style: "align-items:baseline", children: [
-        /* @__PURE__ */ a3("h3", { class: "trek-subtitle pack-col-main pack-group-title", children: group.name ?? t3("pack.uncategorized") }),
-        /* @__PURE__ */ a3("span", { class: "trek-muted pack-col-weight", children: weight(group.weightCg, ctx) }),
-        /* @__PURE__ */ a3("span", { class: "trek-muted pack-col-price", children: /* @__PURE__ */ a3(Prices, { totals: group.price, ctx }) })
-      ] }),
-      /* @__PURE__ */ a3("ul", { class: "trek-stack", style: "list-style:none;margin:0;padding:0", children: group.entries.map((entry) => /* @__PURE__ */ a3(
-        EntryRow,
-        {
-          entry,
-          ctx,
-          canTick,
-          packed: isPacked(entry.itemId),
-          onToggle
-        },
-        entry.itemId
-      )) })
+    const title = group.name ?? t3("pack.uncategorized");
+    return /* @__PURE__ */ a3("section", { class: "trek-glass trek-stack gc-card", style: "padding:12px", "aria-label": title, children: [
+      /* @__PURE__ */ a3("h3", { class: "trek-subtitle gc-group-title", children: title }),
+      /* @__PURE__ */ a3("div", { class: "gc-table-wrap", children: /* @__PURE__ */ a3("table", { class: "trek-table gc-table", children: [
+        /* @__PURE__ */ a3(Columns, {}),
+        /* @__PURE__ */ a3("thead", { children: /* @__PURE__ */ a3("tr", { children: [
+          /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.name") }),
+          /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.product") }),
+          /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.quantity") }),
+          /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.worn") }),
+          /* @__PURE__ */ a3("th", { scope: "col", class: "num", children: t3("pack.col.weight") }),
+          /* @__PURE__ */ a3("th", { scope: "col", class: "num", children: t3("pack.col.price") }),
+          /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.actions") })
+        ] }) }),
+        /* @__PURE__ */ a3("tbody", { children: group.entries.map((entry) => /* @__PURE__ */ a3(
+          EntryRow,
+          {
+            entry,
+            ctx,
+            canTick,
+            packed: isPacked(entry.itemId),
+            onToggle
+          },
+          entry.itemId
+        )) }),
+        /* @__PURE__ */ a3("tfoot", { children: /* @__PURE__ */ a3("tr", { children: [
+          /* @__PURE__ */ a3("td", { colSpan: 4 }),
+          /* @__PURE__ */ a3("td", { class: "num", children: weight(group.weightCg, ctx) }),
+          /* @__PURE__ */ a3("td", { class: "num", children: /* @__PURE__ */ a3(Prices, { totals: group.price, ctx }) }),
+          /* @__PURE__ */ a3("td", {})
+        ] }) })
+      ] }) })
     ] });
   }
   function LinePrice({ price, quantity, ctx }) {
@@ -1130,8 +1177,24 @@
     packed,
     onToggle
   }) {
-    return /* @__PURE__ */ a3("li", { class: "pack-row", style: entry.archived ? "opacity:0.6" : void 0, children: [
-      canTick ? /* @__PURE__ */ a3(
+    return /* @__PURE__ */ a3("tr", { style: entry.archived ? "opacity:0.6" : void 0, children: [
+      /* @__PURE__ */ a3("td", { children: [
+        entry.name,
+        entry.owner && /* @__PURE__ */ a3($, { children: [
+          " ",
+          /* @__PURE__ */ a3("span", { class: "trek-badge", children: entry.owner.name })
+        ] }),
+        entry.archived && /* @__PURE__ */ a3($, { children: [
+          " ",
+          /* @__PURE__ */ a3("span", { class: "trek-badge", children: t3("pack.archived") })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("td", { children: [entry.manufacturer, entry.product].filter(Boolean).join(" / ") }),
+      /* @__PURE__ */ a3("td", { children: entry.quantity }),
+      /* @__PURE__ */ a3("td", { children: entry.wornQuantity }),
+      /* @__PURE__ */ a3("td", { class: "num", children: weight(entry.lineWeightCg, ctx) }),
+      /* @__PURE__ */ a3("td", { class: "num", children: /* @__PURE__ */ a3(LinePrice, { price: entry.price, quantity: entry.quantity, ctx }) }),
+      /* @__PURE__ */ a3("td", { children: canTick ? /* @__PURE__ */ a3(
         "input",
         {
           type: "checkbox",
@@ -1147,30 +1210,7 @@
           style: "display:inline-block;width:1.2em",
           children: packed ? "\u2713" : ""
         }
-      ),
-      /* @__PURE__ */ a3("span", { class: "pack-col-main", children: [
-        /* @__PURE__ */ a3("span", { children: [
-          entry.quantity,
-          " \xD7",
-          " ",
-          /* @__PURE__ */ a3("strong", { children: entry.name })
-        ] }),
-        entry.owner && /* @__PURE__ */ a3($, { children: [
-          " ",
-          /* @__PURE__ */ a3("span", { class: "trek-badge", children: entry.owner.name })
-        ] }),
-        entry.archived && /* @__PURE__ */ a3($, { children: [
-          " ",
-          /* @__PURE__ */ a3("span", { class: "trek-badge", children: t3("pack.archived") })
-        ] }),
-        entry.wornQuantity > 0 && /* @__PURE__ */ a3($, { children: [
-          " ",
-          /* @__PURE__ */ a3("span", { class: "trek-badge", children: t3("pack.worn", { count: entry.wornQuantity }) })
-        ] }),
-        (entry.manufacturer || entry.product) && /* @__PURE__ */ a3("div", { class: "trek-muted", children: [entry.manufacturer, entry.product].filter(Boolean).join(" \xB7 ") })
-      ] }),
-      /* @__PURE__ */ a3("span", { class: "pack-col-weight", children: weight(entry.lineWeightCg, ctx) }),
-      /* @__PURE__ */ a3("span", { class: "pack-col-price", children: /* @__PURE__ */ a3(LinePrice, { price: entry.price, quantity: entry.quantity, ctx }) })
+      ) })
     ] });
   }
   var init_PackView = __esm({

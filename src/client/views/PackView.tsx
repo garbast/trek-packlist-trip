@@ -193,24 +193,47 @@ function Body({
           onToggle={onToggle}
         />
       ))}
-      <footer class="trek-glass trek-stack" style="padding:12px">
-        <Row label={t('pack.total')} weightText={weight(totals.weightCg, ctx)} />
-        <Row label={t('pack.wornTotal')} weightText={weight(totals.wornCg, ctx)} />
-        <Row label={t('pack.packWeight')} weightText={weight(totals.packCg, ctx)} />
-        <Row label={t('pack.price')} price={<Prices totals={totals.price} ctx={ctx} />} />
+      <footer class="trek-glass" style="padding:12px">
+        <div class="gc-table-wrap">
+          <table class="trek-table gc-table">
+            <Columns />
+            <tbody>
+              <TotalsRow label={t('pack.total')} weightText={weight(totals.weightCg, ctx)} />
+              <TotalsRow label={t('pack.wornTotal')} weightText={weight(totals.wornCg, ctx)} />
+              <TotalsRow label={t('pack.packWeight')} weightText={weight(totals.packCg, ctx)} />
+              <TotalsRow label={t('pack.price')} price={<Prices totals={totals.price} ctx={ctx} />} />
+            </tbody>
+          </table>
+        </div>
       </footer>
     </>
   );
 }
 
-/** A totals line: the value sits in the weight or the price column of the item rows. */
-function Row({ label, weightText, price }: { label: string; weightText?: string; price?: ComponentChildren }) {
+/** One column layout for the group tables and the totals (as in the Gear Closet list), so the values line up. */
+function Columns() {
   return (
-    <div class="pack-row">
-      <span class="pack-col-main">{label}</span>
-      <span class="pack-col-weight">{weightText}</span>
-      <span class="pack-col-price">{price}</span>
-    </div>
+    <colgroup>
+      <col class="col-name" />
+      <col class="col-product" />
+      <col class="col-qty" />
+      <col class="col-qty" />
+      <col class="col-weight" />
+      <col class="col-price" />
+      <col class="col-actions" />
+    </colgroup>
+  );
+}
+
+/** A totals line: the label spans the name to worn columns, the value sits in the weight or price column. */
+function TotalsRow({ label, weightText, price }: { label: string; weightText?: string; price?: ComponentChildren }) {
+  return (
+    <tr>
+      <td colSpan={4}>{label}</td>
+      <td class="num">{weightText}</td>
+      <td class="num">{price}</td>
+      <td />
+    </tr>
   );
 }
 
@@ -241,28 +264,49 @@ function Group({
   isPacked(itemId: string): boolean;
   onToggle(itemId: string, packed: boolean): void;
 }) {
+  const title = group.name ?? t('pack.uncategorized');
   return (
-    <div class="trek-glass trek-stack" style="padding:12px">
-      <div class="pack-row" style="align-items:baseline">
-        <h3 class="trek-subtitle pack-col-main pack-group-title">{group.name ?? t('pack.uncategorized')}</h3>
-        <span class="trek-muted pack-col-weight">{weight(group.weightCg, ctx)}</span>
-        <span class="trek-muted pack-col-price">
-          <Prices totals={group.price} ctx={ctx} />
-        </span>
+    <section class="trek-glass trek-stack gc-card" style="padding:12px" aria-label={title}>
+      <h3 class="trek-subtitle gc-group-title">{title}</h3>
+      <div class="gc-table-wrap">
+        <table class="trek-table gc-table">
+          <Columns />
+          <thead>
+            <tr>
+              <th scope="col">{t('pack.col.name')}</th>
+              <th scope="col">{t('pack.col.product')}</th>
+              <th scope="col">{t('pack.col.quantity')}</th>
+              <th scope="col">{t('pack.col.worn')}</th>
+              <th scope="col" class="num">{t('pack.col.weight')}</th>
+              <th scope="col" class="num">{t('pack.col.price')}</th>
+              <th scope="col">{t('pack.col.actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.entries.map((entry) => (
+              <EntryRow
+                key={entry.itemId}
+                entry={entry}
+                ctx={ctx}
+                canTick={canTick}
+                packed={isPacked(entry.itemId)}
+                onToggle={onToggle}
+              />
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4} />
+              <td class="num">{weight(group.weightCg, ctx)}</td>
+              <td class="num">
+                <Prices totals={group.price} ctx={ctx} />
+              </td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
       </div>
-      <ul class="trek-stack" style="list-style:none;margin:0;padding:0">
-        {group.entries.map((entry) => (
-          <EntryRow
-            key={entry.itemId}
-            entry={entry}
-            ctx={ctx}
-            canTick={canTick}
-            packed={isPacked(entry.itemId)}
-            onToggle={onToggle}
-          />
-        ))}
-      </ul>
-    </div>
+    </section>
   );
 }
 
@@ -292,28 +336,9 @@ function EntryRow({
   onToggle(itemId: string, packed: boolean): void;
 }) {
   return (
-    <li class="pack-row" style={entry.archived ? 'opacity:0.6' : undefined}>
-      {canTick ? (
-        <input
-          type="checkbox"
-          aria-label={entry.name}
-          checked={packed}
-          onChange={(e) => onToggle(entry.itemId, e.currentTarget.checked)}
-        />
-      ) : (
-        <span
-          role="img"
-          aria-label={packed ? t('pack.packed') : t('pack.notPacked')}
-          style="display:inline-block;width:1.2em"
-        >
-          {packed ? '✓' : ''}
-        </span>
-      )}
-      <span class="pack-col-main">
-        <span>
-          {entry.quantity} ×{' '}
-          <strong>{entry.name}</strong>
-        </span>
+    <tr style={entry.archived ? 'opacity:0.6' : undefined}>
+      <td>
+        {entry.name}
         {entry.owner && (
           <>
             {' '}
@@ -326,20 +351,32 @@ function EntryRow({
             <span class="trek-badge">{t('pack.archived')}</span>
           </>
         )}
-        {entry.wornQuantity > 0 && (
-          <>
-            {' '}
-            <span class="trek-badge">{t('pack.worn', { count: entry.wornQuantity })}</span>
-          </>
-        )}
-        {(entry.manufacturer || entry.product) && (
-          <div class="trek-muted">{[entry.manufacturer, entry.product].filter(Boolean).join(' · ')}</div>
-        )}
-      </span>
-      <span class="pack-col-weight">{weight(entry.lineWeightCg, ctx)}</span>
-      <span class="pack-col-price">
+      </td>
+      <td>{[entry.manufacturer, entry.product].filter(Boolean).join(' / ')}</td>
+      <td>{entry.quantity}</td>
+      <td>{entry.wornQuantity}</td>
+      <td class="num">{weight(entry.lineWeightCg, ctx)}</td>
+      <td class="num">
         <LinePrice price={entry.price} quantity={entry.quantity} ctx={ctx} />
-      </span>
-    </li>
+      </td>
+      <td>
+        {canTick ? (
+          <input
+            type="checkbox"
+            aria-label={entry.name}
+            checked={packed}
+            onChange={(e) => onToggle(entry.itemId, e.currentTarget.checked)}
+          />
+        ) : (
+          <span
+            role="img"
+            aria-label={packed ? t('pack.packed') : t('pack.notPacked')}
+            style="display:inline-block;width:1.2em"
+          >
+            {packed ? '✓' : ''}
+          </span>
+        )}
+      </td>
+    </tr>
   );
 }

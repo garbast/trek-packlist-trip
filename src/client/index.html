@@ -9,22 +9,27 @@
     /* In fill mode the design kit anchors the body at 100%, which only resolves when
        html and the mount point have a height too; .trek-scroll then scrolls the tab. */
     html[data-fill], html[data-fill] #app { height: 100%; }
-    /* Weight and price columns shared by item rows, group headers and the totals card,
-       so the values line up across all cards. */
-    .pack-row { display: flex; align-items: flex-start; gap: 12px; }
-    .pack-col-main { flex: 1; min-width: 0; }
-    .pack-group-title { margin-block: 0 0.5rem; }
+    /* Group and totals tables share fixed column widths (as in the Gear Closet list),
+       so the columns line up from one card to the next. */
+    .gc-table { width: 100%; table-layout: fixed; border-spacing: 0; }
+    .gc-table th, .gc-table td { overflow-wrap: anywhere; padding-inline: 8px; text-align: start; }
+    .gc-table .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .gc-table col.col-name { width: 30%; }
+    .gc-table col.col-product { width: 70%; }
+    .gc-table col.col-qty { width: 5em; }
+    .gc-table col.col-weight { width: 6.5em; }
+    .gc-table col.col-price { width: 7.5em; }
+    .gc-table col.col-actions { width: 8em; }
+    .gc-table-wrap { overflow-x: auto; }
+    /* Narrow screens scroll the table sideways instead of squeezing the columns. */
+    .gc-table { min-width: 48em; }
+    .gc-group-title { margin-block: 0 0.5rem; padding-inline: 8px; }
     /* Phones: the member list sits above the pack view instead of beside it. */
     @media (max-width: 720px) {
       .gc-shell { flex-direction: column; align-items: stretch !important; }
       /* Without this the column grows to the widest table instead of scrolling it. */
       .gc-shell > * { max-width: 100%; }
     }
-    .pack-col-weight, .pack-col-price {
-      flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums;
-    }
-    .pack-col-weight { min-width: 6em; }
-    .pack-col-price { min-width: 7.5em; }
   </style>
 </head>
 <body>
