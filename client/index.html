@@ -13,6 +13,7 @@
        so the values line up across all cards. */
     .pack-row { display: flex; align-items: flex-start; gap: 12px; }
     .pack-col-main { flex: 1; min-width: 0; }
+    .pack-group-title { margin-block: 0 0.5rem; }
     .pack-col-weight, .pack-col-price {
       flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums;
     }
@@ -1092,7 +1093,7 @@
   }) {
     return /* @__PURE__ */ a3("div", { class: "trek-glass trek-stack", style: "padding:12px", children: [
       /* @__PURE__ */ a3("div", { class: "pack-row", style: "align-items:baseline", children: [
-        /* @__PURE__ */ a3("h3", { class: "trek-subtitle pack-col-main", children: group.name ?? t3("pack.uncategorized") }),
+        /* @__PURE__ */ a3("h3", { class: "trek-subtitle pack-col-main pack-group-title", children: group.name ?? t3("pack.uncategorized") }),
         /* @__PURE__ */ a3("span", { class: "trek-muted pack-col-weight", children: weight(group.weightCg, ctx) }),
         /* @__PURE__ */ a3("span", { class: "trek-muted pack-col-price", children: /* @__PURE__ */ a3(Prices, { totals: group.price, ctx }) })
       ] }),

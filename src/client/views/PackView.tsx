@@ -244,7 +244,7 @@ function Group({
   return (
     <div class="trek-glass trek-stack" style="padding:12px">
       <div class="pack-row" style="align-items:baseline">
-        <h3 class="trek-subtitle pack-col-main">{group.name ?? t('pack.uncategorized')}</h3>
+        <h3 class="trek-subtitle pack-col-main pack-group-title">{group.name ?? t('pack.uncategorized')}</h3>
         <span class="trek-muted pack-col-weight">{weight(group.weightCg, ctx)}</span>
         <span class="trek-muted pack-col-price">
           <Prices totals={group.price} ctx={ctx} />
