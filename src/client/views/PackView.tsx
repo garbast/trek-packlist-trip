@@ -193,7 +193,7 @@ function Body({
           onToggle={onToggle}
         />
       ))}
-      <footer class="trek-glass" style="padding:12px">
+      <footer class="trek-glass gc-totals" style="padding:12px">
         <div class="gc-table-wrap">
           <table class="trek-table gc-table">
             <Columns />

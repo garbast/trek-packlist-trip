@@ -17,6 +17,8 @@
     .gc-table .center { text-align: center; }
     /* Item rows: at least 40px high with 4px above and below (heights act as minimums in tables). */
     .gc-card .gc-table tbody td { height: 40px; padding-block: 4px; }
+    /* Totals rows: same 40px rhythm as the item rows, through line height instead of a fixed row height. */
+    .gc-totals .gc-table td { line-height: 32px; padding-block: 4px; }
     .gc-table col.col-name { width: 30%; }
     .gc-table col.col-product { width: 70%; }
     .gc-table col.col-qty { width: 5em; }
@@ -1091,7 +1093,7 @@
         },
         group.name ?? ""
       )),
-      /* @__PURE__ */ a3("footer", { class: "trek-glass", style: "padding:12px", children: /* @__PURE__ */ a3("div", { class: "gc-table-wrap", children: /* @__PURE__ */ a3("table", { class: "trek-table gc-table", children: [
+      /* @__PURE__ */ a3("footer", { class: "trek-glass gc-totals", style: "padding:12px", children: /* @__PURE__ */ a3("div", { class: "gc-table-wrap", children: /* @__PURE__ */ a3("table", { class: "trek-table gc-table", children: [
         /* @__PURE__ */ a3(Columns, {}),
         /* @__PURE__ */ a3("tbody", { children: [
           /* @__PURE__ */ a3(TotalsRow, { label: t3("pack.total"), weightText: weight(totals.weightCg, ctx) }),
