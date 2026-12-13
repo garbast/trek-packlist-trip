@@ -32,7 +32,7 @@ function TripShell({ ctx }: { ctx: TripCtx }) {
   // that case, so the tab scrolls its own content (.trek-scroll applies only then).
   return (
     <div class="trek-scroll">
-      <div class="trek-cluster" style="align-items:flex-start;gap:16px;padding:16px">
+      <div class="trek-cluster gc-shell" style="align-items:flex-start;gap:16px;padding:16px">
         <MemberSidebar
           ctx={ctx}
           selectedId={selectedId}

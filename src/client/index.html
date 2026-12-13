@@ -14,6 +14,12 @@
     .pack-row { display: flex; align-items: flex-start; gap: 12px; }
     .pack-col-main { flex: 1; min-width: 0; }
     .pack-group-title { margin-block: 0 0.5rem; }
+    /* Phones: the member list sits above the pack view instead of beside it. */
+    @media (max-width: 720px) {
+      .gc-shell { flex-direction: column; align-items: stretch !important; }
+      /* Without this the column grows to the widest table instead of scrolling it. */
+      .gc-shell > * { max-width: 100%; }
+    }
     .pack-col-weight, .pack-col-price {
       flex: none; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums;
     }
