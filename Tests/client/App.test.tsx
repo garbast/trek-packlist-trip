@@ -55,3 +55,75 @@ describe('App refresh', () => {
     await waitFor(() => expect(count('/packView')).toBe(2));
   });
 });
+
+describe('App ticks', () => {
+  const entry = (itemId: string, name: string) => ({
+    itemId, name, manufacturer: '', product: '', quantity: 1, wornQuantity: 0, weightCg: 100, lineWeightCg: 100,
+    price: null, owner: null, itemEditable: true, archived: false,
+  });
+  const noPrice = { converted: null, perCurrency: [] };
+  const okView = (packed: string[]) => ({
+    memberId: 7, memberName: 'Ben', canTick: true, canChange: false, state: 'ok', packedItemIds: packed,
+    list: {
+      id: 'l1', name: 'Alps', description: '', ownerId: 7, ownerName: 'Ben', isOwner: true, canEdit: true,
+      ownerClosetId: null,
+      groups: [{ name: null, weightCg: 200, price: noPrice, entries: [entry('a', 'Tent'), entry('b', 'Stove')] }],
+      totals: { weightCg: 200, wornCg: 0, packCg: 200, price: noPrice },
+    },
+  });
+  let packed: string[];
+  let release: () => void;
+
+  beforeEach(() => {
+    packed = [];
+    release = () => {};
+    invoke.mockImplementation(async (path: string, init: { body: { input: { itemId: string } } }) => {
+      if (path === '/overview') {
+        return {
+          ok: true,
+          data: {
+            members: [
+              { userId: 7, name: 'Ben', assignment: { listId: 'l1', listName: 'Alps', available: true },
+                progress: { packed: packed.length, total: 2 } },
+            ],
+          },
+        };
+      }
+      if (path === '/packView') return { ok: true, data: okView([...packed]) };
+      if (path === '/setPacked') {
+        return new Promise((resolve) => {
+          release = () => {
+            packed.push(init.body.input.itemId);
+            resolve({ ok: true, data: { ok: true } });
+          };
+        });
+      }
+      return { ok: false, error: 'internal' };
+    });
+  });
+
+  const bars = (name: string) => screen.queryAllByRole('progressbar', { name });
+
+  it('moves the sidebar progress with a tick before the server answers', async () => {
+    render(<App />);
+    await screen.findByText('Alps');
+    await waitFor(() => expect(bars('0 of 2 packed')).toHaveLength(2));
+    fireEvent.click(screen.getByLabelText('Tent'));
+    await waitFor(() => expect(count('/setPacked')).toBe(1));
+    expect(bars('1 of 2 packed')).toHaveLength(2);
+    release();
+  });
+
+  it('reloads the pack view and the sidebar once each after a tick', async () => {
+    render(<App />);
+    await screen.findByText('Alps');
+    fireEvent.click(screen.getByLabelText('Tent'));
+    await waitFor(() => expect(count('/setPacked')).toBe(1));
+    release();
+    await waitFor(() => expect(count('/overview')).toBe(2));
+    await waitFor(() => expect(count('/packView')).toBe(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(count('/packView')).toBe(2);
+    expect(bars('1 of 2 packed')).toHaveLength(2);
+  });
+});

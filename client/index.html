@@ -679,7 +679,7 @@
     } catch {
     }
   }
-  function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh }) {
+  function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh, live }) {
     const [loaded, setLoaded] = s2(null);
     const [errored, setErrored] = s2(null);
     const counter = _2(0);
@@ -750,16 +750,16 @@
               " ",
               /* @__PURE__ */ a3("span", { children: t3("sidebar.you") })
             ] }),
-            /* @__PURE__ */ a3(Status, { member: m3 })
+            /* @__PURE__ */ a3(Status, { member: m3, live: live?.memberId === m3.userId ? live.progress : null })
           ]
         }
       ) }, m3.userId)) })
     ] }, tripId);
   }
-  function Status({ member }) {
+  function Status({ member, live }) {
     if (!member.assignment) return /* @__PURE__ */ a3("span", { class: "trek-muted", style: "display:block", children: t3("sidebar.noList") });
     if (!member.assignment.available) return /* @__PURE__ */ a3("span", { class: "trek-muted", style: "display:block", children: t3("sidebar.unavailable") });
-    const { progress } = member;
+    const progress = live ?? member.progress;
     if (!progress) return null;
     const pct = progress.total > 0 ? Math.round(progress.packed / progress.total * 100) : 0;
     return /* @__PURE__ */ a3("span", { style: "display:block", children: [
@@ -942,7 +942,14 @@
   });
 
   // src/client/views/PackView.tsx
-  function PackView({ ctx, memberId, refreshToken, onChanged }) {
+  function progressOf(view, overlay) {
+    if (view?.state !== "ok" || !view.list) return null;
+    const serverPacked = new Set(view.packedItemIds);
+    const all = view.list.groups.flatMap((g3) => g3.entries);
+    const packed = all.filter((e3) => overlay[e3.itemId] ?? serverPacked.has(e3.itemId)).length;
+    return { packed, total: all.length };
+  }
+  function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }) {
     const tripId = ctx.tripId;
     const [loaded, setLoaded] = s2(null);
     const [loadError, setLoadError] = s2(null);
@@ -953,8 +960,14 @@
     const desired = _2(/* @__PURE__ */ new Map());
     const running = _2(false);
     const lastSent = _2(/* @__PURE__ */ new Map());
-    const live = _2({ ctx, onChanged, tripId, memberId });
-    live.current = { ctx, onChanged, tripId, memberId };
+    const live = _2({ ctx, onChanged, onProgress, tripId, memberId });
+    live.current = { ctx, onChanged, onProgress, tripId, memberId };
+    const progress = progressOf(loaded, overlay);
+    const packedCount = progress?.packed ?? -1;
+    const totalCount = progress?.total ?? -1;
+    y2(() => {
+      live.current.onProgress?.(packedCount < 0 ? null : { packed: packedCount, total: totalCount });
+    }, [packedCount, totalCount]);
     const load = F2(async () => {
       if (tripId === null) return false;
       const mine = ++counter.current;
@@ -1007,9 +1020,8 @@
       lastSent.current.clear();
       if (stale()) return;
       if (failure) setTickError(failure);
-      await load();
-      if (stale()) return;
       if (sent) live.current.onChanged();
+      else await load();
     }, [tripId, memberId, load]);
     const toggle = (itemId, packed) => {
       setTickError(null);
@@ -1057,24 +1069,23 @@
     const list = view.list;
     const serverPacked = new Set(view.packedItemIds);
     const isPacked = (itemId) => overlay[itemId] ?? serverPacked.has(itemId);
-    const all = list.groups.flatMap((g3) => g3.entries);
-    const packed = all.filter((e3) => isPacked(e3.itemId)).length;
-    const pct = all.length > 0 ? Math.round(packed / all.length * 100) : 0;
+    const { packed, total } = progressOf(view, overlay);
+    const pct = total > 0 ? Math.round(packed / total * 100) : 0;
     const { totals } = list;
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("header", { class: "trek-stack", children: [
         /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
           /* @__PURE__ */ a3("h2", { class: "trek-title", children: list.name }),
-          /* @__PURE__ */ a3("span", { children: `${packed}/${all.length}` })
+          /* @__PURE__ */ a3("span", { children: `${packed}/${total}` })
         ] }),
         /* @__PURE__ */ a3(
           "span",
           {
             role: "progressbar",
             "aria-valuemin": 0,
-            "aria-valuemax": all.length,
+            "aria-valuemax": total,
             "aria-valuenow": packed,
-            "aria-label": t3("pack.progress", { packed, total: all.length }),
+            "aria-label": t3("pack.progress", { packed, total }),
             style: "display:block;height:6px;border-radius:3px;background:var(--trek-border, #ccc);overflow:hidden",
             children: /* @__PURE__ */ a3("span", { style: `display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)` })
           }
@@ -1250,6 +1261,7 @@
   function TripShell({ ctx }) {
     const [selectedId, setSelectedId] = s2(null);
     const [refreshToken, setRefreshToken] = s2(0);
+    const [live, setLive] = s2(null);
     return /* @__PURE__ */ a3("div", { class: "trek-scroll", children: /* @__PURE__ */ a3("div", { class: "trek-cluster gc-shell", style: "align-items:flex-start;gap:16px;padding:16px", children: [
       /* @__PURE__ */ a3(
         MemberSidebar,
@@ -1258,7 +1270,8 @@
           selectedId,
           onSelect: setSelectedId,
           refreshToken,
-          onRefresh: () => setRefreshToken((n2) => n2 + 1)
+          onRefresh: () => setRefreshToken((n2) => n2 + 1),
+          live
         }
       ),
       /* @__PURE__ */ a3("main", { style: "flex:1;min-width:0", children: selectedId !== null && /* @__PURE__ */ a3(
@@ -1267,7 +1280,8 @@
           ctx,
           memberId: selectedId,
           refreshToken,
-          onChanged: () => setRefreshToken((n2) => n2 + 1)
+          onChanged: () => setRefreshToken((n2) => n2 + 1),
+          onProgress: (progress) => setLive(progress && { memberId: selectedId, progress })
         },
         selectedId
       ) })

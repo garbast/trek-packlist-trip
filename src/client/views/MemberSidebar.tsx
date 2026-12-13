@@ -5,6 +5,7 @@ import { call } from '../api';
 import type { TripCtx } from '../context';
 import { t } from '../i18n';
 import { Notice } from './Notice';
+import type { Progress } from './PackView';
 
 export interface MemberSidebarProps {
   ctx: TripCtx;
@@ -12,6 +13,8 @@ export interface MemberSidebarProps {
   onSelect(id: number): void;
   refreshToken: number;
   onRefresh(): void;
+  /** The pack view's progress for the member it shows; it wins over the last overview for that member. */
+  live?: { memberId: number; progress: Progress } | null;
 }
 
 const sessionKey = (tripId: number) => `member:${tripId}`;
@@ -33,7 +36,7 @@ function writeStored(tripId: number, id: number): void {
   }
 }
 
-export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh }: MemberSidebarProps) {
+export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh, live }: MemberSidebarProps) {
   const [loaded, setLoaded] = useState<{ tripId: number; members: MemberOverview[] } | null>(null);
   const [errored, setErrored] = useState<{ tripId: number; error: TripError } | null>(null);
   const counter = useRef(0);
@@ -115,7 +118,7 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefre
               >
                 <strong>{m.name}</strong>
                 {m.userId === ctx.userId && <span class="trek-muted"> <span>{t('sidebar.you')}</span></span>}
-                <Status member={m} />
+                <Status member={m} live={live?.memberId === m.userId ? live.progress : null} />
               </button>
             </li>
           ))}
@@ -125,10 +128,10 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefre
   );
 }
 
-function Status({ member }: { member: MemberOverview }) {
+function Status({ member, live }: { member: MemberOverview; live: Progress | null }) {
   if (!member.assignment) return <span class="trek-muted" style="display:block">{t('sidebar.noList')}</span>;
   if (!member.assignment.available) return <span class="trek-muted" style="display:block">{t('sidebar.unavailable')}</span>;
-  const { progress } = member;
+  const progress = live ?? member.progress;
   if (!progress) return null;
   const pct = progress.total > 0 ? Math.round((progress.packed / progress.total) * 100) : 0;
   return (

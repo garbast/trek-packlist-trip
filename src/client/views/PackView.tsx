@@ -13,10 +13,26 @@ export interface PackViewProps {
   ctx: TripCtx;
   memberId: number;
   refreshToken: number;
+  /** Called after ticks were saved; the parent answers by bumping `refreshToken`, which re-fetches the view. */
   onChanged(): void;
+  /** The progress as shown in the header, including ticks still on their way to the server. */
+  onProgress?(progress: Progress | null): void;
 }
 
-export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewProps) {
+export interface Progress {
+  packed: number;
+  total: number;
+}
+
+function progressOf(view: PackViewResult | null, overlay: Record<string, boolean>): Progress | null {
+  if (view?.state !== 'ok' || !view.list) return null;
+  const serverPacked = new Set(view.packedItemIds);
+  const all = view.list.groups.flatMap((g) => g.entries);
+  const packed = all.filter((e) => overlay[e.itemId] ?? serverPacked.has(e.itemId)).length;
+  return { packed, total: all.length };
+}
+
+export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }: PackViewProps) {
   const tripId = ctx.tripId;
   const [loaded, setLoaded] = useState<PackViewResult | null>(null);
   const [loadError, setLoadError] = useState<TripError | null>(null);
@@ -28,8 +44,15 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
   const desired = useRef(new Map<string, boolean>());
   const running = useRef(false);
   const lastSent = useRef(new Map<string, boolean>());
-  const live = useRef({ ctx, onChanged, tripId, memberId });
-  live.current = { ctx, onChanged, tripId, memberId };
+  const live = useRef({ ctx, onChanged, onProgress, tripId, memberId });
+  live.current = { ctx, onChanged, onProgress, tripId, memberId };
+
+  const progress = progressOf(loaded, overlay);
+  const packedCount = progress?.packed ?? -1;
+  const totalCount = progress?.total ?? -1;
+  useEffect(() => {
+    live.current.onProgress?.(packedCount < 0 ? null : { packed: packedCount, total: totalCount });
+  }, [packedCount, totalCount]);
 
   const load = useCallback(async (): Promise<boolean> => {
     if (tripId === null) return false;
@@ -87,9 +110,9 @@ export function PackView({ ctx, memberId, refreshToken, onChanged }: PackViewPro
     lastSent.current.clear();
     if (stale()) return;
     if (failure) setTickError(failure);
-    await load();
-    if (stale()) return;
+    // A saved tick makes the parent re-fetch this view and the sidebar together; otherwise reload here.
     if (sent) live.current.onChanged();
+    else await load();
   }, [tripId, memberId, load]);
 
   const toggle = (itemId: string, packed: boolean) => {
@@ -158,9 +181,8 @@ function Body({
   const list = view.list;
   const serverPacked = new Set(view.packedItemIds);
   const isPacked = (itemId: string) => overlay[itemId] ?? serverPacked.has(itemId);
-  const all = list.groups.flatMap((g) => g.entries);
-  const packed = all.filter((e) => isPacked(e.itemId)).length;
-  const pct = all.length > 0 ? Math.round((packed / all.length) * 100) : 0;
+  const { packed, total } = progressOf(view, overlay)!;
+  const pct = total > 0 ? Math.round((packed / total) * 100) : 0;
   const { totals } = list;
 
   return (
@@ -168,14 +190,14 @@ function Body({
       <header class="trek-stack">
         <div class="trek-cluster" style="justify-content:space-between">
           <h2 class="trek-title">{list.name}</h2>
-          <span>{`${packed}/${all.length}`}</span>
+          <span>{`${packed}/${total}`}</span>
         </div>
         <span
           role="progressbar"
           aria-valuemin={0}
-          aria-valuemax={all.length}
+          aria-valuemax={total}
           aria-valuenow={packed}
-          aria-label={t('pack.progress', { packed, total: all.length })}
+          aria-label={t('pack.progress', { packed, total })}
           style="display:block;height:6px;border-radius:3px;background:var(--trek-border, #ccc);overflow:hidden"
         >
           <span style={`display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />

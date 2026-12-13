@@ -44,6 +44,21 @@ describe('MemberSidebar', () => {
     expect(screen.getByText('In this trip')).toBeTruthy();
   });
 
+  it('shows the live progress for the member in view over the overview', async () => {
+    render(
+      <MemberSidebar
+        ctx={ctxFor('1')}
+        selectedId={5}
+        onSelect={() => {}}
+        refreshToken={0}
+        onRefresh={() => {}}
+        live={{ memberId: 5, progress: { packed: 7, total: 15 } }}
+      />,
+    );
+    await screen.findByText('7/15');
+    expect(screen.queryByText('6/15')).toBeNull();
+  });
+
   it('selects the actor by default', async () => {
     const onSelect = vi.fn();
     render(<MemberSidebar ctx={ctxFor('1', '7')} selectedId={null} onSelect={onSelect} refreshToken={0} onRefresh={() => {}} />);
