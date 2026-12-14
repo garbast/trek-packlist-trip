@@ -198,10 +198,10 @@ function Body({
   return (
     <>
       {/* A direct child of the pack view, so on a phone it can stay docked while the whole list scrolls. */}
-      <div class={ctx.phone ? 'trek-stack gc-progress gc-progress--sticky' : 'trek-stack gc-progress'}>
+      <div class={ctx.compact ? 'trek-stack gc-progress gc-progress--sticky' : 'trek-stack gc-progress'}>
         <div class="trek-cluster" style="justify-content:space-between">
           <h2 class="trek-title">{list.name}</h2>
-          {ctx.phone ? (
+          {ctx.compact ? (
             <span class="trek-cluster">
               <button
                 type="button"
@@ -228,7 +228,7 @@ function Body({
           <span style={`display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />
         </span>
       </div>
-      {ctx.phone ? (
+      {ctx.compact ? (
         <header class="trek-stack">
           <div class="trek-cluster gc-hint-line">
             <p class="trek-muted">{t('pack.hint')}</p>
@@ -247,7 +247,7 @@ function Body({
           )}
         </header>
       )}
-      {ctx.phone && hidePacked && total > 0 && packed === total && (
+      {ctx.compact && hidePacked && total > 0 && packed === total && (
         <p class="trek-muted">{t('pack.allPacked')}</p>
       )}
       {list.groups.map((group) => (
@@ -261,7 +261,7 @@ function Body({
           onToggle={onToggle}
         />
       ))}
-      {ctx.phone ? (
+      {ctx.compact ? (
         <footer class="trek-glass gc-totals" style="padding:12px">
           <dl class="gc-sums">
             <SumLine label={t('pack.total')}>{weight(totals.weightCg, ctx)}</SumLine>
@@ -357,7 +357,7 @@ function Group({
   onToggle(itemId: string, packed: boolean): void;
 }) {
   const title = group.name ?? t('pack.uncategorized');
-  if (ctx.phone) {
+  if (ctx.compact) {
     const packedHere = group.entries.filter((e) => isPacked(e.itemId)).length;
     const shown = hidePacked ? group.entries.filter((e) => !isPacked(e.itemId)) : group.entries;
     // A fully packed category disappears with its entries instead of leaving an empty card.
@@ -437,13 +437,25 @@ function Group({
   );
 }
 
+/** The price as shown, and whether it was converted from another currency. */
+function shownPrice(price: NonNullable<EntryView['price']>): { shown: Money; foreign: boolean } {
+  // The server also "converts" a price already in the display currency; only another currency counts.
+  const foreign = !!price.converted && price.converted.currency !== price.original.currency;
+  return { shown: price.converted ?? price.original, foreign };
+}
+
+/** "€100.00", or "€100.00 ($50.00)" with the original price when it came from another currency. */
+function unitPriceText(price: NonNullable<EntryView['price']>, ctx: TripCtx): string {
+  const { shown, foreign } = shownPrice(price);
+  const unit = money(shown.cents, shown.currency, ctx);
+  return foreign ? `${unit} (${money(price.original.cents, price.original.currency, ctx)})` : unit;
+}
+
 function LinePrice({ price, quantity, ctx }: { price: EntryView['price']; quantity: number; ctx: TripCtx }) {
   if (!price) return null;
-  const shown = price.converted ?? price.original;
-  const unit = money(shown.cents, shown.currency, ctx);
-  const original = price.converted ? ` (${money(price.original.cents, price.original.currency, ctx)})` : '';
+  const { shown } = shownPrice(price);
   return (
-    <span title={t('pack.unitPrice', { price: `${unit}${original}` })}>
+    <span title={t('pack.unitPrice', { price: unitPriceText(price, ctx) })}>
       {money(shown.cents * quantity, shown.currency, ctx)}
     </span>
   );
@@ -559,13 +571,8 @@ function EntryLine({
  */
 function quantityText(entry: EntryView, ctx: TripCtx): string {
   const { price, quantity } = entry;
-  // The server also "converts" a price already in the display currency; only another currency counts.
-  const foreign = !!price?.converted && price.converted.currency !== price.original.currency;
-  if (!price || (quantity === 1 && !foreign)) return t('pack.quantity', { quantity });
-  const shown = price.converted ?? price.original;
-  const unit = money(shown.cents, shown.currency, ctx);
-  const original = foreign ? ` (${money(price.original.cents, price.original.currency, ctx)})` : '';
-  return t('pack.quantityPrice', { quantity, price: `${unit}${original}` });
+  if (!price || (quantity === 1 && !shownPrice(price).foreign)) return t('pack.quantity', { quantity });
+  return t('pack.quantityPrice', { quantity, price: unitPriceText(price, ctx) });
 }
 
 function Tick({

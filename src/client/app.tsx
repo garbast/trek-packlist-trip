@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { RefObject } from 'preact';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { normalizeContext, type TripCtx } from './context';
 import { setLanguage, t } from './i18n';
 import { MemberSidebar } from './views/MemberSidebar';
@@ -62,6 +63,28 @@ function usePolling(onPoll: () => void) {
   }, []);
 }
 
+/**
+ * Below this frame width the sidebar plus the seven-column table do not fit (a tablet in
+ * portrait or a split view reports the desktop form factor), so the tab goes compact.
+ */
+export const COMPACT_BELOW_PX = 900;
+
+/** Whether the element is narrower than `below`, kept current with a ResizeObserver. */
+function useNarrow(ref: RefObject<HTMLElement | null>, below: number): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    // Measured before the first paint, so a narrow frame never flashes the table.
+    setNarrow(el.getBoundingClientRect().width < below);
+    // The border box ignores the scrollbar, so the switch cannot flip-flop when one appears.
+    const observer = new ResizeObserver(() => setNarrow(el.getBoundingClientRect().width < below));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, below]);
+  return narrow;
+}
+
 function TripShell({ ctx }: { ctx: TripCtx }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // Bumped after ticks, assignments, Refresh, visibility changes and polling so sidebar and pack view re-fetch.
@@ -69,14 +92,20 @@ function TripShell({ ctx }: { ctx: TripCtx }) {
   // The shown member's progress straight from the pack view, so the sidebar moves with each tick.
   const [live, setLive] = useState<{ memberId: number; progress: Progress } | null>(null);
   usePolling(() => setRefreshToken((n) => n + 1));
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(scrollRef, COMPACT_BELOW_PX);
+  const layoutCtx = useMemo(() => (narrow && !ctx.compact ? { ...ctx, compact: true } : ctx), [ctx, narrow]);
 
   // The host gives the tab a fixed-height frame and the design kit locks the body in
   // that case, so the tab scrolls its own content (.trek-scroll applies only then).
   return (
-    <div class="trek-scroll">
-      <div class="trek-cluster gc-shell" style="align-items:flex-start;gap:16px;padding:16px">
+    <div class="trek-scroll" ref={scrollRef}>
+      <div
+        class={layoutCtx.compact ? 'trek-cluster gc-shell gc-shell--compact' : 'trek-cluster gc-shell'}
+        style="align-items:flex-start;gap:16px;padding:16px"
+      >
         <MemberSidebar
-          ctx={ctx}
+          ctx={layoutCtx}
           selectedId={selectedId}
           onSelect={setSelectedId}
           refreshToken={refreshToken}
@@ -87,7 +116,7 @@ function TripShell({ ctx }: { ctx: TripCtx }) {
           {selectedId !== null && (
             <PackView
               key={selectedId}
-              ctx={ctx}
+              ctx={layoutCtx}
               memberId={selectedId}
               refreshToken={refreshToken}
               onChanged={() => setRefreshToken((n) => n + 1)}

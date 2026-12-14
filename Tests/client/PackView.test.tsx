@@ -143,6 +143,16 @@ describe('PackView', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(3);
   });
 
+  it('leaves the original price out of the tooltip when it is in the same currency', async () => {
+    const base = view();
+    const entries = base.list!.groups[1]!.entries;
+    entries[0] = { ...entries[0]!, price: { original: eur(1500), converted: eur(1500) } };
+    server = base;
+    renderView();
+    await screen.findByText('Alps');
+    expect(screen.getByText('€45.00', { selector: 'span[title]' }).getAttribute('title')).toBe('Unit price: €15.00');
+  });
+
   // Same table as the Gear Closet list: name, manufacturer / product, qty, worn, weight,
   // price, and the tick in the actions column; group sums and totals share the columns.
   it('lays the groups out like the Gear Closet list, tick in the actions column', async () => {
@@ -183,11 +193,11 @@ describe('PackView', () => {
   });
 
   // On a phone seven columns do not fit: each entry becomes a two-line row with the tick first.
-  describe('on a phone', () => {
-    const phone = { ...ctx, phone: true };
+  describe('in the compact layout', () => {
+    const compact = { ...ctx, compact: true };
 
     it('renders rows instead of tables, tick first', async () => {
-      const { container } = renderView({ ctx: phone });
+      const { container } = renderView({ ctx: compact });
       await screen.findByText('Alps');
       expect(container.querySelector('table')).toBeNull();
 
@@ -212,7 +222,7 @@ describe('PackView', () => {
       entries[0] = { ...entries[0]!, price: { original: eur(1500), converted: eur(1500) } };
       entries[1] = { ...entries[1]!, quantity: 1, price: { original: eur(800), converted: eur(800) } };
       server = base;
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       expect(within(screen.getByText('Jacket').closest('li')!).getByText('3 × €15.00 · 1 worn')).toBeTruthy();
       expect(within(screen.getByText('Old Stove').closest('li')!).getByText('1×')).toBeTruthy();
@@ -220,7 +230,7 @@ describe('PackView', () => {
     });
 
     it('ticks an entry from anywhere on its row', async () => {
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       fireEvent.click(screen.getByText('Jacket'));
       await waitFor(() => expect(setPackedCalls()).toHaveLength(1));
@@ -228,7 +238,7 @@ describe('PackView', () => {
     });
 
     it('counts packed entries per category and dims them', async () => {
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       const pill = (name: string) => screen.getByRole('region', { name }).querySelector('.trek-countpill')!.textContent;
       expect(pill('Shelter')).toBe('1/1');
@@ -238,7 +248,7 @@ describe('PackView', () => {
     });
 
     it('hides packed entries and fully packed categories on demand', async () => {
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       const button = screen.getByRole('button', { name: 'Hide packed' });
       expect(button.closest('.gc-progress--sticky')).toBeTruthy();
@@ -255,7 +265,7 @@ describe('PackView', () => {
 
     it('says so when everything is packed and hidden', async () => {
       server = view({}, ['a', 'b', 'c']);
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       fireEvent.click(screen.getByRole('button', { name: 'Hide packed' }));
       expect(screen.getByText('Everything is packed.')).toBeTruthy();
@@ -263,7 +273,7 @@ describe('PackView', () => {
     });
 
     it('puts the hint and the change button on one line', async () => {
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       const line = screen.getByText('Edit this list on the Gear Closet page').parentElement!;
       expect(line.classList.contains('gc-hint-line')).toBe(true);
@@ -271,7 +281,7 @@ describe('PackView', () => {
     });
 
     it('sums each group by weight only and lists the totals', async () => {
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       const sum = (name: string) => screen.getByRole('region', { name }).querySelector('.gc-row-sum')!.textContent;
       expect(sum('Shelter')).toBe('Total2.50 kg');
@@ -285,9 +295,9 @@ describe('PackView', () => {
       expect(value('Price')).toBe('€210.00$20.00');
     });
 
-    it('docks the list name and progress only on a phone', async () => {
+    it('docks the list name and progress only in the compact layout', async () => {
       const bar = () => screen.getByRole('progressbar').closest('.gc-progress')!;
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       expect(bar().classList.contains('gc-progress--sticky')).toBe(true);
       // Sticky only holds within its parent, so the bar sits right in the pack view, not in the header.
@@ -301,7 +311,7 @@ describe('PackView', () => {
 
     it('shows read-only marks in the tick slot', async () => {
       server = view({ canTick: false, memberId: 5 }, ['a']);
-      renderView({ ctx: phone, memberId: 5 });
+      renderView({ ctx: compact, memberId: 5 });
       await screen.findByText('Alps');
       expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
       const tent = screen.getByText('Tent').closest('li')!;
@@ -311,7 +321,7 @@ describe('PackView', () => {
     });
 
     it('ticks like the table does', async () => {
-      renderView({ ctx: phone });
+      renderView({ ctx: compact });
       await screen.findByText('Alps');
       fireEvent.click(screen.getByRole('checkbox', { name: 'Jacket' }));
       await waitFor(() => expect(setPackedCalls()).toHaveLength(1));

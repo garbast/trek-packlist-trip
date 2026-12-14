@@ -65,18 +65,15 @@
     .gc-row-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
     .gc-row-line.trek-muted { font-size: 0.87em; }
     .gc-row-name { font-weight: 600; }
-    .gc-row-sum { display: flex; gap: 12px; padding: 8px 4px 0 48px; font-weight: 600; }
+    .gc-row-sum { display: flex; gap: 12px; padding-block: 8px 0; padding-inline: 48px 4px; font-weight: 600; }
     .gc-row-sum > :first-child { margin-inline-end: auto; }
     .gc-sums { margin: 0; }
     .gc-sum-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 4px; }
     .gc-sum-line dd { margin: 0; }
     .gc-row .num, .gc-row-sum .num, .gc-sums .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    /* Phones: the member list sits above the pack view instead of beside it. */
-    @media (max-width: 720px) {
-      .gc-shell { flex-direction: column; align-items: stretch !important; }
-      /* Without this the column grows to the widest table instead of scrolling it. */
-      .gc-shell > * { max-width: 100%; }
-    }
+    /* Compact layout (phone or a narrow frame): the member chips sit above the pack view. */
+    .gc-shell--compact { flex-direction: column; align-items: stretch !important; }
+    .gc-shell--compact > * { max-width: 100%; }
   </style>
 </head>
 <body>

@@ -200,3 +200,55 @@ describe('App polling', () => {
     expect(visibilityHandlers).toHaveLength(0);
   });
 });
+
+describe('App layout', () => {
+  /** Plays a frame of the given width: getBoundingClientRect plus a ResizeObserver that can be fired. */
+  function frameOf(width: number) {
+    let frameWidth = width;
+    const observers: Array<() => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly cb: () => void) {
+          observers.push(() => this.cb());
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ width: frameWidth }) as DOMRect,
+    );
+    return {
+      resize(next: number) {
+        frameWidth = next;
+        act(() => observers.forEach((fire) => fire()));
+      },
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('goes compact in a frame too narrow for the table, though the host reports a desktop', async () => {
+    const frame = frameOf(800);
+    const { container } = render(<App />);
+    await waitFor(() => expect(count('/packView')).toBe(1));
+    expect(container.querySelector('.gc-shell--compact')).toBeTruthy();
+    expect(container.querySelector('.gc-chips')).toBeTruthy();
+
+    frame.resize(1200);
+    expect(container.querySelector('.gc-shell--compact')).toBeNull();
+    expect(container.querySelector('.gc-chips')).toBeNull();
+  });
+
+  it('keeps the wide layout in a wide frame', async () => {
+    frameOf(1200);
+    const { container } = render(<App />);
+    await waitFor(() => expect(count('/packView')).toBe(1));
+    expect(container.querySelector('.gc-shell--compact')).toBeNull();
+    expect(screen.getByText('In this trip')).toBeTruthy();
+  });
+});

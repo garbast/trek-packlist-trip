@@ -3,7 +3,7 @@ import { call } from '../../src/client/api';
 import type { TripCtx } from '../../src/client/context';
 
 const ctx: TripCtx = {
-  tripId: 3, userId: 7, locale: 'en', lang: 'en', system: 'metric', currency: 'CHF', dir: 'ltr', phone: false,
+  tripId: 3, userId: 7, locale: 'en', lang: 'en', system: 'metric', currency: 'CHF', dir: 'ltr', compact: false,
 };
 
 function stub(invoke: (sub: string, opts: { method: string; body: unknown }) => Promise<unknown>) {

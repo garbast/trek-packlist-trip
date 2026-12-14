@@ -109,7 +109,7 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefre
   );
 
   // Phone: one row of member chips that scrolls sideways, so the list starts right below it.
-  if (ctx.phone) {
+  if (ctx.compact) {
     return (
       <aside class="trek-stack gc-members" aria-label={t('sidebar.title')} key={tripId}>
         {error && members !== null && <Notice error={error} onRetry={() => void load()} />}

@@ -9,7 +9,7 @@ describe('normalizeContext', () => {
         formats: { distanceUnit: 'imperial', locale: 'en-US', currency: 'USD' },
       }),
     ).toEqual({
-      tripId: 12, userId: 7, locale: 'en-US', lang: 'de', system: 'imperial', currency: 'USD', dir: 'rtl', phone: false,
+      tripId: 12, userId: 7, locale: 'en-US', lang: 'de', system: 'imperial', currency: 'USD', dir: 'rtl', compact: false,
     });
   });
 
@@ -19,13 +19,13 @@ describe('normalizeContext', () => {
 
   it('defaults for missing values', () => {
     expect(normalizeContext({ tripId: null, userId: null })).toEqual({
-      tripId: null, userId: null, locale: 'en', lang: 'en', system: 'metric', currency: null, dir: 'ltr', phone: false,
+      tripId: null, userId: null, locale: 'en', lang: 'en', system: 'metric', currency: null, dir: 'ltr', compact: false,
     });
   });
 
-  it('flags the phone form factor from the viewport', () => {
-    expect(normalizeContext({ tripId: '1', userId: '1', viewport: { formFactor: 'phone' } }).phone).toBe(true);
-    expect(normalizeContext({ tripId: '1', userId: '1', viewport: { formFactor: 'desktop' } }).phone).toBe(false);
+  it('turns the phone form factor into the compact layout', () => {
+    expect(normalizeContext({ tripId: '1', userId: '1', viewport: { formFactor: 'phone' } }).compact).toBe(true);
+    expect(normalizeContext({ tripId: '1', userId: '1', viewport: { formFactor: 'desktop' } }).compact).toBe(false);
   });
 
   it('rejects non-numeric ids', () => {

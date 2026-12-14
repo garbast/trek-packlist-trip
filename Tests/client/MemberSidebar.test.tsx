@@ -33,10 +33,10 @@ afterEach(() => {
 });
 
 describe('MemberSidebar', () => {
-  it('shows the members as one row of chips on a phone', async () => {
+  it('shows the members as one row of chips in the compact layout', async () => {
     const onSelect = vi.fn();
     const onRefresh = vi.fn();
-    const ctx = { ...ctxFor('1'), phone: true };
+    const ctx = { ...ctxFor('1'), compact: true };
     render(<MemberSidebar ctx={ctx} selectedId={7} onSelect={onSelect} refreshToken={0} onRefresh={onRefresh} />);
     await screen.findByText('Anna');
     expect(screen.queryByText('In this trip')).toBeNull();
