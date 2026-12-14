@@ -182,6 +182,143 @@ describe('PackView', () => {
     expect(total('Price')).toEqual(['', '€210.00$20.00']);
   });
 
+  // On a phone seven columns do not fit: each entry becomes a two-line row with the tick first.
+  describe('on a phone', () => {
+    const phone = { ...ctx, phone: true };
+
+    it('renders rows instead of tables, tick first', async () => {
+      const { container } = renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      expect(container.querySelector('table')).toBeNull();
+
+      const shelter = screen.getByRole('region', { name: 'Shelter' });
+      const tent = within(shelter).getAllByRole('listitem')[0]!;
+      expect(tent.firstElementChild!.querySelector('input[type="checkbox"]')).toBeTruthy();
+      expect(within(tent).getByRole('checkbox', { name: 'Tent' })).toBeTruthy();
+      expect(within(tent).getByText('Anna')).toBeTruthy();
+      // No hover on a phone: the unit price (and the original before conversion) is spelled out.
+      expect(within(tent).getByText('MSR / Hubba · 2 × €100.00 ($50.00)')).toBeTruthy();
+      expect(within(tent).getByText('2.50 kg')).toBeTruthy();
+      expect(within(tent).getByText('€200.00', { selector: 'span[title]' })).toBeTruthy();
+
+      const jacket = screen.getByText('Jacket').closest('li')!;
+      expect(within(jacket).getByText('3× · 1 worn')).toBeTruthy();
+      expect(within(screen.getByText('Old Stove').closest('li')!).getByText('1×')).toBeTruthy();
+    });
+
+    it('spells out the unit price only for a foreign currency or more than one piece', async () => {
+      const base = view();
+      const entries = base.list!.groups[1]!.entries;
+      entries[0] = { ...entries[0]!, price: { original: eur(1500), converted: eur(1500) } };
+      entries[1] = { ...entries[1]!, quantity: 1, price: { original: eur(800), converted: eur(800) } };
+      server = base;
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      expect(within(screen.getByText('Jacket').closest('li')!).getByText('3 × €15.00 · 1 worn')).toBeTruthy();
+      expect(within(screen.getByText('Old Stove').closest('li')!).getByText('1×')).toBeTruthy();
+      expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    });
+
+    it('ticks an entry from anywhere on its row', async () => {
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      fireEvent.click(screen.getByText('Jacket'));
+      await waitFor(() => expect(setPackedCalls()).toHaveLength(1));
+      expect(setPackedCalls()[0]![1].body.input).toEqual({ tripId: 1, itemId: 'b', packed: true });
+    });
+
+    it('counts packed entries per category and dims them', async () => {
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      const pill = (name: string) => screen.getByRole('region', { name }).querySelector('.trek-countpill')!.textContent;
+      expect(pill('Shelter')).toBe('1/1');
+      expect(pill('Uncategorized')).toBe('0/2');
+      expect(screen.getByText('Tent').closest('.gc-row')!.classList.contains('gc-row--packed')).toBe(true);
+      expect(screen.getByText('Jacket').closest('.gc-row')!.classList.contains('gc-row--packed')).toBe(false);
+    });
+
+    it('hides packed entries and fully packed categories on demand', async () => {
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      const button = screen.getByRole('button', { name: 'Hide packed' });
+      expect(button.closest('.gc-progress--sticky')).toBeTruthy();
+      fireEvent.click(button);
+      expect(screen.getByRole('button', { name: 'Show packed' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByText('Tent')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Shelter' })).toBeNull();
+      expect(screen.getByText('Jacket')).toBeTruthy();
+      expect(screen.queryByText('Everything is packed.')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show packed' }));
+      expect(screen.getByText('Tent')).toBeTruthy();
+    });
+
+    it('says so when everything is packed and hidden', async () => {
+      server = view({}, ['a', 'b', 'c']);
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      fireEvent.click(screen.getByRole('button', { name: 'Hide packed' }));
+      expect(screen.getByText('Everything is packed.')).toBeTruthy();
+      expect(screen.queryAllByRole('region')).toHaveLength(0);
+    });
+
+    it('puts the hint and the change button on one line', async () => {
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      const line = screen.getByText('Edit this list on the Gear Closet page').parentElement!;
+      expect(line.classList.contains('gc-hint-line')).toBe(true);
+      expect(within(line).getByRole('button', { name: 'Change list' })).toBeTruthy();
+    });
+
+    it('sums each group by weight only and lists the totals', async () => {
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      const sum = (name: string) => screen.getByRole('region', { name }).querySelector('.gc-row-sum')!.textContent;
+      expect(sum('Shelter')).toBe('Total2.50 kg');
+      expect(sum('Uncategorized')).toBe('Total300 g');
+
+      const footer = screen.getByRole('contentinfo');
+      const value = (label: string) => within(footer).getByText(label).nextElementSibling!.textContent;
+      expect(value('Total')).toBe('2.80 kg');
+      expect(value('Worn')).toBe('100 g');
+      expect(value('Pack weight')).toBe('2.70 kg');
+      expect(value('Price')).toBe('€210.00$20.00');
+    });
+
+    it('docks the list name and progress only on a phone', async () => {
+      const bar = () => screen.getByRole('progressbar').closest('.gc-progress')!;
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      expect(bar().classList.contains('gc-progress--sticky')).toBe(true);
+      // Sticky only holds within its parent, so the bar sits right in the pack view, not in the header.
+      expect(bar().closest('header')).toBeNull();
+      expect(within(bar() as HTMLElement).getByText('Alps')).toBeTruthy();
+      cleanup();
+      renderView();
+      await screen.findByText('Alps');
+      expect(bar().classList.contains('gc-progress--sticky')).toBe(false);
+    });
+
+    it('shows read-only marks in the tick slot', async () => {
+      server = view({ canTick: false, memberId: 5 }, ['a']);
+      renderView({ ctx: phone, memberId: 5 });
+      await screen.findByText('Alps');
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+      const tent = screen.getByText('Tent').closest('li')!;
+      expect(within(tent).getByRole('img', { name: 'packed' })).toBeTruthy();
+      // Nothing to tick, so the row is no label and a tap does nothing.
+      expect(tent.querySelector('label')).toBeNull();
+    });
+
+    it('ticks like the table does', async () => {
+      renderView({ ctx: phone });
+      await screen.findByText('Alps');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Jacket' }));
+      await waitFor(() => expect(setPackedCalls()).toHaveLength(1));
+      expect(setPackedCalls()[0]![1].body.input).toEqual({ tripId: 1, itemId: 'b', packed: true });
+    });
+  });
+
   it('shows per-currency totals when converted is null', async () => {
     renderView();
     await screen.findByText('Alps');

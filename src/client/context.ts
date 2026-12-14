@@ -9,6 +9,8 @@ export interface TripCtx {
   system: 'metric' | 'imperial';
   currency: string | null;
   dir: 'ltr' | 'rtl';
+  /** The host renders its phone layout; the pack view shows rows instead of tables. */
+  phone: boolean;
 }
 
 function parseId(value: unknown): number | null {
@@ -28,5 +30,6 @@ export function normalizeContext(raw: TrekHostContext): TripCtx {
     system: raw.formats?.distanceUnit === 'imperial' ? 'imperial' : 'metric',
     currency: typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? currency : null,
     dir: raw.dir === 'rtl' ? 'rtl' : 'ltr',
+    phone: raw.viewport?.formFactor === 'phone',
   };
 }

@@ -39,6 +39,8 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   const [tickError, setTickError] = useState<TripError | null>(null);
   const [overlay, setOverlay] = useState<Record<string, boolean>>({});
   const [changing, setChanging] = useState(false);
+  // Phone only: packed entries can be hidden so the open ones are all that is left.
+  const [hidePacked, setHidePacked] = useState(false);
 
   const counter = useRef(0);
   const desired = useRef(new Map<string, boolean>());
@@ -123,42 +125,44 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   };
 
   const isOk = loaded?.state === 'ok' && !!loaded.list;
-  // With a list the control belongs to the header; otherwise it sits right under the notice.
-  const picker = (inHeader: boolean) => {
-    if (!loaded?.canChange || inHeader !== isOk) return null;
-    return (
-      <div class="trek-stack">
-        {isOk && (
-          <div>
-            <button type="button" class="trek-btn trek-btn--secondary" onClick={() => setChanging((open) => !open)}>
-              {t('picker.change')}
-            </button>
-          </div>
-        )}
-        {(!isOk || changing) && (
-          <ListPicker
-            key={`${loaded.state}:${loaded.list?.id ?? ''}`}
-            ctx={ctx}
-            currentListId={loaded.list?.id ?? null}
-            onAssigned={() => {
-              setChanging(false);
-              onChanged();
-            }}
-          />
-        )}
-      </div>
-    );
-  };
-
   if (loadError && !loaded) return <Notice error={loadError} onRetry={() => void load()} />;
   if (!loaded) return <p class="trek-muted">{t('common.loading')}</p>;
+
+  // With a list the change button belongs to the header; without one the picker sits right under the notice.
+  const changeButton =
+    loaded.canChange && isOk ? (
+      <button type="button" class="trek-btn trek-btn--secondary" onClick={() => setChanging((open) => !open)}>
+        {t('picker.change')}
+      </button>
+    ) : null;
+  const pickerPanel =
+    loaded.canChange && (!isOk || changing) ? (
+      <ListPicker
+        key={`${loaded.state}:${loaded.list?.id ?? ''}`}
+        ctx={ctx}
+        currentListId={loaded.list?.id ?? null}
+        onAssigned={() => {
+          setChanging(false);
+          onChanged();
+        }}
+      />
+    ) : null;
 
   return (
     <section class="trek-stack" aria-busy={false}>
       {loadError && <Notice error={loadError} onRetry={() => void load()} />}
       {tickError && <Notice error={tickError} mutation />}
-      <Body view={loaded} ctx={ctx} overlay={overlay} onToggle={toggle} headerExtra={picker(true)} />
-      {!isOk && picker(false)}
+      <Body
+        view={loaded}
+        ctx={ctx}
+        overlay={overlay}
+        onToggle={toggle}
+        changeButton={changeButton}
+        pickerPanel={isOk ? pickerPanel : null}
+        hidePacked={hidePacked}
+        onHidePacked={setHidePacked}
+      />
+      {!isOk && pickerPanel && <div class="trek-stack">{pickerPanel}</div>}
     </section>
   );
 }
@@ -168,13 +172,19 @@ function Body({
   ctx,
   overlay,
   onToggle,
-  headerExtra,
+  changeButton,
+  pickerPanel,
+  hidePacked,
+  onHidePacked,
 }: {
   view: PackViewResult;
   ctx: TripCtx;
   overlay: Record<string, boolean>;
   onToggle(itemId: string, packed: boolean): void;
-  headerExtra: ComponentChildren;
+  changeButton: ComponentChildren;
+  pickerPanel: ComponentChildren;
+  hidePacked: boolean;
+  onHidePacked(hide: boolean): void;
 }) {
   if (view.state === 'unavailable') return <p class="trek-muted">{t('pack.unavailable')}</p>;
   if (view.state !== 'ok' || !view.list) return <p class="trek-muted">{t('pack.noList')}</p>;
@@ -187,10 +197,25 @@ function Body({
 
   return (
     <>
-      <header class="trek-stack">
+      {/* A direct child of the pack view, so on a phone it can stay docked while the whole list scrolls. */}
+      <div class={ctx.phone ? 'trek-stack gc-progress gc-progress--sticky' : 'trek-stack gc-progress'}>
         <div class="trek-cluster" style="justify-content:space-between">
           <h2 class="trek-title">{list.name}</h2>
-          <span>{`${packed}/${total}`}</span>
+          {ctx.phone ? (
+            <span class="trek-cluster">
+              <button
+                type="button"
+                class="trek-btn trek-btn--secondary gc-hide-packed"
+                aria-pressed={hidePacked}
+                onClick={() => onHidePacked(!hidePacked)}
+              >
+                {hidePacked ? t('pack.showPacked') : t('pack.hidePacked')}
+              </button>
+              <span>{`${packed}/${total}`}</span>
+            </span>
+          ) : (
+            <span>{`${packed}/${total}`}</span>
+          )}
         </div>
         <span
           role="progressbar"
@@ -202,9 +227,29 @@ function Body({
         >
           <span style={`display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />
         </span>
-        <p class="trek-muted">{t('pack.hint')}</p>
-        {headerExtra}
-      </header>
+      </div>
+      {ctx.phone ? (
+        <header class="trek-stack">
+          <div class="trek-cluster gc-hint-line">
+            <p class="trek-muted">{t('pack.hint')}</p>
+            {changeButton}
+          </div>
+          {pickerPanel}
+        </header>
+      ) : (
+        <header class="trek-stack">
+          <p class="trek-muted">{t('pack.hint')}</p>
+          {(changeButton || pickerPanel) && (
+            <div class="trek-stack">
+              {changeButton && <div>{changeButton}</div>}
+              {pickerPanel}
+            </div>
+          )}
+        </header>
+      )}
+      {ctx.phone && hidePacked && total > 0 && packed === total && (
+        <p class="trek-muted">{t('pack.allPacked')}</p>
+      )}
       {list.groups.map((group) => (
         <Group
           key={group.name ?? ''}
@@ -212,9 +257,22 @@ function Body({
           ctx={ctx}
           canTick={view.canTick}
           isPacked={isPacked}
+          hidePacked={hidePacked}
           onToggle={onToggle}
         />
       ))}
+      {ctx.phone ? (
+        <footer class="trek-glass gc-totals" style="padding:12px">
+          <dl class="gc-sums">
+            <SumLine label={t('pack.total')}>{weight(totals.weightCg, ctx)}</SumLine>
+            <SumLine label={t('pack.wornTotal')}>{weight(totals.wornCg, ctx)}</SumLine>
+            <SumLine label={t('pack.packWeight')}>{weight(totals.packCg, ctx)}</SumLine>
+            <SumLine label={t('pack.price')}>
+              <Prices totals={totals.price} ctx={ctx} />
+            </SumLine>
+          </dl>
+        </footer>
+      ) : (
       <footer class="trek-glass gc-totals" style="padding:12px">
         <div class="gc-table-wrap">
           <table class="trek-table gc-table">
@@ -228,7 +286,17 @@ function Body({
           </table>
         </div>
       </footer>
+      )}
     </>
+  );
+}
+
+function SumLine({ label, children }: { label: string; children: ComponentChildren }) {
+  return (
+    <div class="gc-sum-line">
+      <dt>{label}</dt>
+      <dd class="num">{children}</dd>
+    </div>
   );
 }
 
@@ -278,15 +346,50 @@ function Group({
   ctx,
   canTick,
   isPacked,
+  hidePacked,
   onToggle,
 }: {
   group: CategoryGroup;
   ctx: TripCtx;
   canTick: boolean;
   isPacked(itemId: string): boolean;
+  hidePacked: boolean;
   onToggle(itemId: string, packed: boolean): void;
 }) {
   const title = group.name ?? t('pack.uncategorized');
+  if (ctx.phone) {
+    const packedHere = group.entries.filter((e) => isPacked(e.itemId)).length;
+    const shown = hidePacked ? group.entries.filter((e) => !isPacked(e.itemId)) : group.entries;
+    // A fully packed category disappears with its entries instead of leaving an empty card.
+    if (shown.length === 0 && group.entries.length > 0) return null;
+    return (
+      <section class="trek-glass trek-stack gc-card" style="padding:12px" aria-label={title}>
+        <div class="gc-group-head">
+          <h3 class="trek-subtitle gc-group-title">{title}</h3>
+          <span
+            class="trek-countpill"
+            aria-label={t('pack.progress', { packed: packedHere, total: group.entries.length })}
+          >{`${packedHere}/${group.entries.length}`}</span>
+        </div>
+        <ul class="gc-rows">
+          {shown.map((entry) => (
+            <EntryLine
+              key={entry.itemId}
+              entry={entry}
+              ctx={ctx}
+              canTick={canTick}
+              packed={isPacked(entry.itemId)}
+              onToggle={onToggle}
+            />
+          ))}
+        </ul>
+        <div class="gc-row-sum">
+          <span>{t('pack.total')}</span>
+          <span class="num">{weight(group.weightCg, ctx)}</span>
+        </div>
+      </section>
+    );
+  }
   return (
     <section class="trek-glass trek-stack gc-card" style="padding:12px" aria-label={title}>
       <h3 class="trek-subtitle gc-group-title">{title}</h3>
@@ -384,23 +487,115 @@ function EntryRow({
         <LinePrice price={entry.price} quantity={entry.quantity} ctx={ctx} />
       </td>
       <td class="center">
-        {canTick ? (
-          <input
-            type="checkbox"
-            aria-label={entry.name}
-            checked={packed}
-            onChange={(e) => onToggle(entry.itemId, e.currentTarget.checked)}
-          />
-        ) : (
-          <span
-            role="img"
-            aria-label={packed ? t('pack.packed') : t('pack.notPacked')}
-            style="display:inline-block;width:1.2em"
-          >
-            {packed ? '✓' : ''}
-          </span>
-        )}
+        <Tick entry={entry} canTick={canTick} packed={packed} onToggle={onToggle} />
       </td>
     </tr>
+  );
+}
+
+/** The phone layout of an entry: tick first, name and weight above, product, quantity and price below. */
+function EntryLine({
+  entry,
+  ctx,
+  canTick,
+  packed,
+  onToggle,
+}: {
+  entry: EntryView;
+  ctx: TripCtx;
+  canTick: boolean;
+  packed: boolean;
+  onToggle(itemId: string, packed: boolean): void;
+}) {
+  const details = [
+    [entry.manufacturer, entry.product].filter(Boolean).join(' / '),
+    quantityText(entry, ctx),
+    entry.wornQuantity > 0 ? t('pack.wornCount', { worn: entry.wornQuantity }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // With a checkbox the whole row is its label, so a tap anywhere on the entry ticks it.
+  const Row = canTick ? 'label' : 'div';
+  return (
+    <li style={entry.archived ? 'opacity:0.6' : undefined}>
+      <Row class={packed ? 'gc-row gc-row--packed' : 'gc-row'}>
+      <span class="gc-row-tick">
+        <Tick entry={entry} canTick={canTick} packed={packed} onToggle={onToggle} />
+      </span>
+      <div class="gc-row-main">
+        <div class="gc-row-line">
+          <span class="gc-row-name">
+            {entry.name}
+            {entry.owner && (
+              <>
+                {' '}
+                <span class="trek-badge">{entry.owner.name}</span>
+              </>
+            )}
+            {entry.archived && (
+              <>
+                {' '}
+                <span class="trek-badge">{t('pack.archived')}</span>
+              </>
+            )}
+          </span>
+          <span class="num">{weight(entry.lineWeightCg, ctx)}</span>
+        </div>
+        <div class="gc-row-line trek-muted">
+          <span>{details}</span>
+          <span class="num">
+            <LinePrice price={entry.price} quantity={entry.quantity} ctx={ctx} />
+          </span>
+        </div>
+      </div>
+      </Row>
+    </li>
+  );
+}
+
+/**
+ * "2×", or "2 × €100.00" when the line price hides a unit price, with the original price
+ * when it was converted: a phone has no hover, so the table's tooltip never shows there.
+ */
+function quantityText(entry: EntryView, ctx: TripCtx): string {
+  const { price, quantity } = entry;
+  // The server also "converts" a price already in the display currency; only another currency counts.
+  const foreign = !!price?.converted && price.converted.currency !== price.original.currency;
+  if (!price || (quantity === 1 && !foreign)) return t('pack.quantity', { quantity });
+  const shown = price.converted ?? price.original;
+  const unit = money(shown.cents, shown.currency, ctx);
+  const original = foreign ? ` (${money(price.original.cents, price.original.currency, ctx)})` : '';
+  return t('pack.quantityPrice', { quantity, price: `${unit}${original}` });
+}
+
+function Tick({
+  entry,
+  canTick,
+  packed,
+  onToggle,
+}: {
+  entry: EntryView;
+  canTick: boolean;
+  packed: boolean;
+  onToggle(itemId: string, packed: boolean): void;
+}) {
+  if (canTick) {
+    return (
+      <input
+        type="checkbox"
+        aria-label={entry.name}
+        checked={packed}
+        onChange={(e) => onToggle(entry.itemId, e.currentTarget.checked)}
+      />
+    );
+  }
+  return (
+    <span
+      role="img"
+      aria-label={packed ? t('pack.packed') : t('pack.notPacked')}
+      style="display:inline-block;width:1.2em"
+    >
+      {packed ? '✓' : ''}
+    </span>
   );
 }

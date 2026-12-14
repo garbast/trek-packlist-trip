@@ -29,6 +29,48 @@
     /* Narrow screens scroll the table sideways instead of squeezing the columns. */
     .gc-table { min-width: 48em; }
     .gc-group-title { margin-block: 0 0.5rem; padding-inline: 8px; }
+    /* Phone: list name, count and progress dock at the top of the frame. The bar spans the
+       shell padding (16px) and takes the screen colour so the rows slide under it unseen. */
+    .gc-progress--sticky {
+      position: sticky; top: 0; z-index: 1;
+      margin-inline: -16px; padding: 8px 16px;
+      background: var(--m-bg, var(--bg-primary, Canvas));
+    }
+    /* Phone layout: two-line entry rows instead of the seven-column table. */
+    .gc-rows { list-style: none; margin: 0; padding: 0; }
+    .gc-row { display: flex; align-items: center; min-height: 52px; }
+    label.gc-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    label.gc-row:active { opacity: 0.8; }
+    /* Packed entries step back so the open ones stand out. */
+    .gc-row--packed .gc-row-main { opacity: 0.5; }
+    .gc-rows > li + li, .gc-row-sum { border-top: 1px solid var(--m-rowbr, var(--border-primary, rgba(127, 127, 127, 0.2))); }
+    .gc-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline-end: 4px; }
+    .gc-group-head .gc-group-title { margin-block: 0; }
+    .gc-hide-packed { white-space: nowrap; }
+    .gc-hint-line { justify-content: space-between; flex-wrap: nowrap; }
+    .gc-hint-line > p { margin: 0; min-width: 0; }
+    .gc-hint-line > button { flex: none; }
+    /* Phone member row: chips scroll sideways, the refresh button stays at the end. */
+    .gc-members-row { display: flex; align-items: stretch; gap: 8px; }
+    .gc-chips { display: flex; gap: 8px; flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+    .gc-chips > li { flex: none; }
+    .gc-chip { min-width: 112px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gc-chip[aria-pressed="true"] { border-color: var(--trek-accent, currentColor); }
+    .gc-refresh { flex: none; min-width: 44px; font-size: 1.2em; }
+    /* 44px is the smallest target that reliably hits on a phone. */
+    .gc-row-tick { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 44px; }
+    .gc-row-tick input { width: 20px; height: 20px; margin: 0; }
+    .gc-row-main { flex: 1; min-width: 0; padding-block: 6px; padding-inline-end: 4px; }
+    .gc-row-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .gc-row-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
+    .gc-row-line.trek-muted { font-size: 0.87em; }
+    .gc-row-name { font-weight: 600; }
+    .gc-row-sum { display: flex; gap: 12px; padding: 8px 4px 0 48px; font-weight: 600; }
+    .gc-row-sum > :first-child { margin-inline-end: auto; }
+    .gc-sums { margin: 0; }
+    .gc-sum-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 4px; }
+    .gc-sum-line dd { margin: 0; }
+    .gc-row .num, .gc-row-sum .num, .gc-sums .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
     /* Phones: the member list sits above the pack view instead of beside it. */
     @media (max-width: 720px) {
       .gc-shell { flex-direction: column; align-items: stretch !important; }

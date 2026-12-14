@@ -91,6 +91,52 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefre
   const error = errored?.tripId === tripId ? errored.error : null;
   if (error && members === null) return <Notice error={error} onRetry={() => void load()} />;
 
+  const memberButton = (m: MemberOverview, extraClass = '') => (
+    <button
+      type="button"
+      class={`trek-btn trek-btn--secondary${extraClass}`}
+      aria-pressed={m.userId === selectedId}
+      style="width:100%;text-align:start;display:block"
+      onClick={() => {
+        if (tripId !== null) writeStored(tripId, m.userId);
+        onSelect(m.userId);
+      }}
+    >
+      <strong>{m.name}</strong>
+      {m.userId === ctx.userId && <span class="trek-muted"> <span>{t('sidebar.you')}</span></span>}
+      <Status member={m} live={live?.memberId === m.userId ? live.progress : null} />
+    </button>
+  );
+
+  // Phone: one row of member chips that scrolls sideways, so the list starts right below it.
+  if (ctx.phone) {
+    return (
+      <aside class="trek-stack gc-members" aria-label={t('sidebar.title')} key={tripId}>
+        {error && members !== null && <Notice error={error} onRetry={() => void load()} />}
+        <div class="gc-members-row">
+          {members === null ? (
+            <p class="trek-muted" style="flex:1">{t('common.loading')}</p>
+          ) : (
+            <ul class="gc-chips">
+              {members.map((m) => (
+                <li key={m.userId}>{memberButton(m, ' gc-chip')}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            class="trek-btn trek-btn--secondary gc-refresh"
+            aria-label={t('sidebar.refresh')}
+            title={t('sidebar.refresh')}
+            onClick={onRefresh}
+          >
+            <span aria-hidden="true">↻</span>
+          </button>
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside class="trek-glass trek-stack" style="padding:12px;min-width:200px" key={tripId}>
       <div class="trek-cluster" style="justify-content:space-between">
@@ -105,22 +151,7 @@ export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefre
       ) : (
         <ul class="trek-stack" style="list-style:none;margin:0;padding:0">
           {members.map((m) => (
-            <li key={m.userId}>
-              <button
-                type="button"
-                class="trek-btn trek-btn--secondary"
-                aria-pressed={m.userId === selectedId}
-                style="width:100%;text-align:start;display:block"
-                onClick={() => {
-                  if (tripId !== null) writeStored(tripId, m.userId);
-                  onSelect(m.userId);
-                }}
-              >
-                <strong>{m.name}</strong>
-                {m.userId === ctx.userId && <span class="trek-muted"> <span>{t('sidebar.you')}</span></span>}
-                <Status member={m} live={live?.memberId === m.userId ? live.progress : null} />
-              </button>
-            </li>
+            <li key={m.userId}>{memberButton(m)}</li>
           ))}
         </ul>
       )}

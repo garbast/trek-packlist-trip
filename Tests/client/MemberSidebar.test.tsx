@@ -33,6 +33,24 @@ afterEach(() => {
 });
 
 describe('MemberSidebar', () => {
+  it('shows the members as one row of chips on a phone', async () => {
+    const onSelect = vi.fn();
+    const onRefresh = vi.fn();
+    const ctx = { ...ctxFor('1'), phone: true };
+    render(<MemberSidebar ctx={ctx} selectedId={7} onSelect={onSelect} refreshToken={0} onRefresh={onRefresh} />);
+    await screen.findByText('Anna');
+    expect(screen.queryByText('In this trip')).toBeNull();
+    expect(screen.getByRole('complementary', { name: 'In this trip' })).toBeTruthy();
+    const chips = document.querySelectorAll('.gc-chips .gc-chip');
+    expect(chips).toHaveLength(3);
+    expect(chips[0]!.textContent).toContain('6/15');
+    expect(chips[1]!.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByText('Anna'));
+    expect(onSelect).toHaveBeenCalledWith(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(onRefresh).toHaveBeenCalled();
+  });
+
   it('renders progress 6/15 and no list yet', async () => {
     render(<MemberSidebar ctx={ctxFor('1')} selectedId={7} onSelect={() => {}} refreshToken={0} onRefresh={() => {}} />);
     await screen.findByText('Anna');
