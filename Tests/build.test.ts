@@ -59,6 +59,6 @@ describe('build pipeline', () => {
     expect(manifest.type).toBe('trip-page');
     expect(manifest.capabilities.tripPage.position).toBe(4);
     expect(manifest.pluginDependencies[0].id).toBe('trek-packlist');
-    expect(manifest.pluginDependencies[0].version).toBe('>=0.1.0 <0.2.0');
+    expect(manifest.pluginDependencies[0].version).toBe('>=0.2.0 <0.3.0');
   });
 });

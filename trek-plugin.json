@@ -1,7 +1,7 @@
 {
   "id": "trek-packlist-trip",
   "name": "Gear",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "apiVersion": 1,
   "author": "Sebastian Fischer",
   "description": "Trip tab for Gear Closet: see the packing lists of all trip members and tick off your own gear.",
@@ -12,7 +12,7 @@
   "homepage": "https://github.com/garbast/trek-packlist-trip",
   "permissions": [],
   "requiredAddons": [],
-  "pluginDependencies": [{ "id": "trek-packlist", "version": ">=0.1.0 <0.2.0" }],
+  "pluginDependencies": [{ "id": "trek-packlist", "version": ">=0.2.0 <0.3.0" }],
   "icon": "ListChecks",
   "capabilities": { "tripPage": { "position": 4 } },
   "settings": [
