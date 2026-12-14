@@ -6,6 +6,7 @@ import { call } from '../api';
 import type { TripCtx } from '../context';
 import { money, weight } from '../format';
 import { t } from '../i18n';
+import { readSession, writeSession } from '../session';
 import { ListPicker } from './ListPicker';
 import { Notice } from './Notice';
 
@@ -18,6 +19,11 @@ export interface PackViewProps {
   /** The progress as shown in the header, including ticks still on their way to the server. */
   onProgress?(progress: Progress | null): void;
 }
+
+/** How long the undo hint for an entry hidden by "hide packed" stays. */
+export const UNDO_MS = 5000;
+
+const hideKey = (tripId: number) => `hidePacked:${tripId}`;
 
 export interface Progress {
   packed: number;
@@ -39,8 +45,32 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   const [tickError, setTickError] = useState<TripError | null>(null);
   const [overlay, setOverlay] = useState<Record<string, boolean>>({});
   const [changing, setChanging] = useState(false);
-  // Phone only: packed entries can be hidden so the open ones are all that is left.
+  // Compact only: packed entries can be hidden so the open ones are all that is left.
+  // The choice is kept per trip in the session, so it survives member switches and reloads.
   const [hidePacked, setHidePacked] = useState(false);
+  const hideTouched = useRef(false);
+  // The entry that just vanished under "hide packed", offered back for UNDO_MS.
+  const [undo, setUndo] = useState<{ itemId: string; name: string } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (tripId === null) return;
+    let alive = true;
+    void readSession(hideKey(tripId)).then((value) => {
+      // A click before the store answered wins over the stored value.
+      if (alive && !hideTouched.current && typeof value === 'boolean') setHidePacked(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tripId]);
+
+  useEffect(
+    () => () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+    },
+    [],
+  );
 
   const counter = useRef(0);
   const desired = useRef(new Map<string, boolean>());
@@ -124,6 +154,34 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
     void drain();
   };
 
+  const dismissUndo = () => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    setUndo(null);
+  };
+
+  const tick = (itemId: string, packed: boolean) => {
+    toggle(itemId, packed);
+    if (!(packed && hidePacked && ctx.compact)) {
+      if (undo?.itemId === itemId) dismissUndo();
+      return;
+    }
+    const entry = loaded?.list?.groups.flatMap((g) => g.entries).find((e) => e.itemId === itemId);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setUndo({ itemId, name: entry?.name ?? '' });
+    undoTimer.current = setTimeout(() => {
+      undoTimer.current = null;
+      setUndo(null);
+    }, UNDO_MS);
+  };
+
+  const changeHidePacked = (hide: boolean) => {
+    hideTouched.current = true;
+    setHidePacked(hide);
+    if (tripId !== null) writeSession(hideKey(tripId), hide);
+    if (!hide) dismissUndo();
+  };
+
   const isOk = loaded?.state === 'ok' && !!loaded.list;
   if (loadError && !loaded) return <Notice error={loadError} onRetry={() => void load()} />;
   if (!loaded) return <p class="trek-muted">{t('common.loading')}</p>;
@@ -156,13 +214,28 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
         view={loaded}
         ctx={ctx}
         overlay={overlay}
-        onToggle={toggle}
+        onToggle={tick}
         changeButton={changeButton}
         pickerPanel={isOk ? pickerPanel : null}
         hidePacked={hidePacked}
-        onHidePacked={setHidePacked}
+        onHidePacked={changeHidePacked}
       />
       {!isOk && pickerPanel && <div class="trek-stack">{pickerPanel}</div>}
+      {undo && (
+        <div class="gc-undo" role="status">
+          <span>{t('pack.undoPacked', { name: undo.name })}</span>
+          <button
+            type="button"
+            class="trek-btn trek-btn--secondary"
+            onClick={() => {
+              dismissUndo();
+              toggle(undo.itemId, false);
+            }}
+          >
+            {t('pack.undo')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import type { MemberOverview } from '../../shared/types';
 import { call } from '../api';
 import type { TripCtx } from '../context';
 import { t } from '../i18n';
+import { readSession, writeSession } from '../session';
 import { Notice } from './Notice';
 import type { Progress } from './PackView';
 
@@ -20,20 +21,12 @@ export interface MemberSidebarProps {
 const sessionKey = (tripId: number) => `member:${tripId}`;
 
 async function readStored(tripId: number): Promise<number | null> {
-  try {
-    const value = await trek.session.get(sessionKey(tripId));
-    return typeof value === 'number' ? value : null;
-  } catch {
-    return null;
-  }
+  const value = await readSession(sessionKey(tripId));
+  return typeof value === 'number' ? value : null;
 }
 
 function writeStored(tripId: number, id: number): void {
-  try {
-    void Promise.resolve(trek.session.set(sessionKey(tripId), id)).catch(() => {});
-  } catch {
-    // session storage is a convenience only
-  }
+  writeSession(sessionKey(tripId), id);
 }
 
 export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh, live }: MemberSidebarProps) {

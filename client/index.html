@@ -74,6 +74,17 @@
     /* Compact layout (phone or a narrow frame): the member chips sit above the pack view. */
     .gc-shell--compact { flex-direction: column; align-items: stretch !important; }
     .gc-shell--compact > * { max-width: 100%; }
+    /* Undo hint for an entry that "hide packed" just took away; floats at the bottom of the frame. */
+    .gc-undo {
+      position: fixed; inset-inline: 16px; bottom: 16px; z-index: 2;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-block: 6px; padding-inline: 16px 6px; border-radius: 14px;
+      background: var(--m-sheetop, var(--bg-card, Canvas));
+      border: 1px solid var(--m-cbr, var(--border-primary, rgba(127, 127, 127, 0.3)));
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+    }
+    .gc-undo > span { min-width: 0; overflow-wrap: anywhere; }
+    .gc-undo > button { flex: none; }
   </style>
 </head>
 <body>
@@ -561,6 +572,8 @@
         "pack.hidePacked": "Hide packed",
         "pack.showPacked": "Show packed",
         "pack.allPacked": "Everything is packed.",
+        "pack.undoPacked": "{name} packed",
+        "pack.undo": "Undo",
         "picker.change": "Change list",
         "picker.assign": "Assign",
         "picker.label": "List",
@@ -606,6 +619,8 @@
         "pack.hidePacked": "Gepacktes ausblenden",
         "pack.showPacked": "Gepacktes zeigen",
         "pack.allPacked": "Alles ist gepackt.",
+        "pack.undoPacked": "{name} gepackt",
+        "pack.undo": "R\xFCckg\xE4ngig",
         "picker.change": "Liste wechseln",
         "picker.assign": "Zuweisen",
         "picker.label": "Liste",
@@ -672,6 +687,27 @@
     }
   });
 
+  // src/client/session.ts
+  async function readSession(key) {
+    try {
+      return await trek.session.get(key);
+    } catch {
+      return void 0;
+    }
+  }
+  function writeSession(key, value) {
+    try {
+      void Promise.resolve(trek.session.set(key, value)).catch(() => {
+      });
+    } catch {
+    }
+  }
+  var init_session = __esm({
+    "src/client/session.ts"() {
+      "use strict";
+    }
+  });
+
   // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
   function a3(t4, e3, n2, u3, a4, i3) {
     e3 || (e3 = {});
@@ -721,19 +757,11 @@
 
   // src/client/views/MemberSidebar.tsx
   async function readStored(tripId) {
-    try {
-      const value = await trek.session.get(sessionKey(tripId));
-      return typeof value === "number" ? value : null;
-    } catch {
-      return null;
-    }
+    const value = await readSession(sessionKey(tripId));
+    return typeof value === "number" ? value : null;
   }
   function writeStored(tripId, id) {
-    try {
-      void Promise.resolve(trek.session.set(sessionKey(tripId), id)).catch(() => {
-      });
-    } catch {
-    }
+    writeSession(sessionKey(tripId), id);
   }
   function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh, live }) {
     const [loaded, setLoaded] = s2(null);
@@ -861,6 +889,7 @@
       init_hooks();
       init_api();
       init_i18n();
+      init_session();
       init_Notice();
       init_jsxRuntime();
       sessionKey = (tripId) => `member:${tripId}`;
@@ -1033,6 +1062,25 @@
     const [overlay, setOverlay] = s2({});
     const [changing, setChanging] = s2(false);
     const [hidePacked, setHidePacked] = s2(false);
+    const hideTouched = _2(false);
+    const [undo, setUndo] = s2(null);
+    const undoTimer = _2(null);
+    y2(() => {
+      if (tripId === null) return;
+      let alive = true;
+      void readSession(hideKey(tripId)).then((value) => {
+        if (alive && !hideTouched.current && typeof value === "boolean") setHidePacked(value);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [tripId]);
+    y2(
+      () => () => {
+        if (undoTimer.current) clearTimeout(undoTimer.current);
+      },
+      []
+    );
     const counter = _2(0);
     const desired = _2(/* @__PURE__ */ new Map());
     const running = _2(false);
@@ -1106,6 +1154,31 @@
       setOverlay((current) => ({ ...current, [itemId]: packed }));
       void drain();
     };
+    const dismissUndo = () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+      undoTimer.current = null;
+      setUndo(null);
+    };
+    const tick = (itemId, packed) => {
+      toggle(itemId, packed);
+      if (!(packed && hidePacked && ctx.compact)) {
+        if (undo?.itemId === itemId) dismissUndo();
+        return;
+      }
+      const entry = loaded?.list?.groups.flatMap((g3) => g3.entries).find((e3) => e3.itemId === itemId);
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+      setUndo({ itemId, name: entry?.name ?? "" });
+      undoTimer.current = setTimeout(() => {
+        undoTimer.current = null;
+        setUndo(null);
+      }, UNDO_MS);
+    };
+    const changeHidePacked = (hide) => {
+      hideTouched.current = true;
+      setHidePacked(hide);
+      if (tripId !== null) writeSession(hideKey(tripId), hide);
+      if (!hide) dismissUndo();
+    };
     const isOk = loaded?.state === "ok" && !!loaded.list;
     if (loadError && !loaded) return /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() });
     if (!loaded) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
@@ -1131,14 +1204,29 @@
           view: loaded,
           ctx,
           overlay,
-          onToggle: toggle,
+          onToggle: tick,
           changeButton,
           pickerPanel: isOk ? pickerPanel : null,
           hidePacked,
-          onHidePacked: setHidePacked
+          onHidePacked: changeHidePacked
         }
       ),
-      !isOk && pickerPanel && /* @__PURE__ */ a3("div", { class: "trek-stack", children: pickerPanel })
+      !isOk && pickerPanel && /* @__PURE__ */ a3("div", { class: "trek-stack", children: pickerPanel }),
+      undo && /* @__PURE__ */ a3("div", { class: "gc-undo", role: "status", children: [
+        /* @__PURE__ */ a3("span", { children: t3("pack.undoPacked", { name: undo.name }) }),
+        /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "trek-btn trek-btn--secondary",
+            onClick: () => {
+              dismissUndo();
+              toggle(undo.itemId, false);
+            },
+            children: t3("pack.undo")
+          }
+        )
+      ] })
     ] });
   }
   function Body({
@@ -1446,6 +1534,7 @@
       }
     );
   }
+  var UNDO_MS, hideKey;
   var init_PackView = __esm({
     "src/client/views/PackView.tsx"() {
       "use strict";
@@ -1453,9 +1542,12 @@
       init_api();
       init_format();
       init_i18n();
+      init_session();
       init_ListPicker();
       init_Notice();
       init_jsxRuntime();
+      UNDO_MS = 5e3;
+      hideKey = (tripId) => `hidePacked:${tripId}`;
     }
   });
 

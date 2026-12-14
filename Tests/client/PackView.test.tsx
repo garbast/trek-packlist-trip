@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { useState } from 'preact/hooks';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeContext } from '../../src/client/context';
 import { setLanguage } from '../../src/client/i18n';
-import { PackView } from '../../src/client/views/PackView';
+import { PackView, UNDO_MS } from '../../src/client/views/PackView';
 import type { EntryView, PackViewResult } from '../../src/shared/types';
 
 const ctx = normalizeContext({ tripId: '1', userId: '7', locale: 'en-US', formats: { currency: 'EUR' } } as never);
@@ -260,6 +260,60 @@ describe('PackView', () => {
       expect(screen.queryByText('Everything is packed.')).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Show packed' }));
+      expect(screen.getByText('Tent')).toBeTruthy();
+    });
+
+    it('offers to undo a tick that hide packed took away', async () => {
+      renderView({ ctx: compact });
+      await screen.findByText('Alps');
+      fireEvent.click(screen.getByRole('button', { name: 'Hide packed' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Jacket' }));
+      expect(screen.queryByText('Jacket')).toBeNull();
+      const hint = screen.getByRole('status');
+      expect(hint.textContent).toContain('Jacket packed');
+
+      fireEvent.click(within(hint).getByRole('button', { name: 'Undo' }));
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.getByText('Jacket')).toBeTruthy();
+      await waitFor(() =>
+        expect(setPackedCalls().at(-1)![1].body.input).toEqual({ tripId: 1, itemId: 'b', packed: false }),
+      );
+    });
+
+    it('lets the undo hint go after a while and never shows it while packed entries stay visible', async () => {
+      renderView({ ctx: compact });
+      await screen.findByText('Alps');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Old Stove' }));
+      expect(screen.queryByRole('status')).toBeNull();
+
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Hide packed' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Jacket' }));
+        expect(screen.getByRole('status')).toBeTruthy();
+        act(() => {
+          vi.advanceTimersByTime(UNDO_MS);
+        });
+        expect(screen.queryByRole('status')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('remembers hide packed per trip in the session', async () => {
+      const stored = new Map<string, unknown>([['hidePacked:1', true]]);
+      const session = {
+        get: vi.fn(async (key: string) => stored.get(key)),
+        set: vi.fn(async (key: string, value: unknown) => void stored.set(key, value)),
+      };
+      (globalThis as { trek?: { session?: unknown } }).trek!.session = session;
+      renderView({ ctx: compact });
+      await screen.findByText('Alps');
+      await screen.findByRole('button', { name: 'Show packed' });
+      expect(screen.queryByText('Tent')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show packed' }));
+      expect(session.set).toHaveBeenCalledWith('hidePacked:1', false);
       expect(screen.getByText('Tent')).toBeTruthy();
     });
 
