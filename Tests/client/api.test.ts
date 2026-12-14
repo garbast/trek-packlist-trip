@@ -85,6 +85,16 @@ describe('call', () => {
 describe('sendEdit', () => {
   const edit = { key: 'k', op: 'setPacked', input: { tripId: 3, itemId: 'a', packed: true }, label: 'Tent' };
 
+  it('always sends a currency key, as the Gear Closet bridge requires it', async () => {
+    const invoke = vi.fn().mockResolvedValue({ ok: true, data: { ok: true } });
+    stub(invoke);
+    await sendEdit(edit);
+    expect(Object.keys(invoke.mock.calls[0]![1].body)).toEqual(['currency', 'input']);
+    await call('overview', { tripId: 3 }, ctx);
+    await sendEdit(edit);
+    expect(invoke.mock.calls[2]![1].body).toEqual({ currency: 'CHF', input: edit.input });
+  });
+
   it('reports ok, offline and rejected', async () => {
     stub(() => Promise.resolve({ ok: true, data: { ok: true } }));
     await expect(sendEdit(edit)).resolves.toBe('ok');

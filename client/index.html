@@ -721,11 +721,11 @@
     const code = err?.code;
     return code !== void 0 && code !== null && typeof code !== "number";
   }
-  async function send(route, input, currency) {
+  async function send(route, input, currency = lastCurrency) {
     try {
       const response = await trek.invoke(`/${route}`, {
         method: "POST",
-        body: currency === void 0 ? { input } : { currency, input }
+        body: { currency, input }
       });
       return isEnvelope(response) ? response : INTERNAL;
     } catch (err) {
@@ -734,6 +734,7 @@
   }
   async function call(route, input, ctx) {
     const cacheKey = READ_CACHE.has(route) ? `${route}:${JSON.stringify(input)}` : null;
+    lastCurrency = ctx.currency;
     const result = await send(route, input, ctx.currency);
     if (result.ok === false && result.error === "offline") {
       offline.markOffline();
@@ -757,7 +758,7 @@
     const result = await send("assignableLists", {});
     return !(result.ok === false && result.error === "offline");
   }
-  var INTERNAL, OFFLINE, READ_CACHE, readCache;
+  var INTERNAL, OFFLINE, READ_CACHE, readCache, lastCurrency;
   var init_api = __esm({
     "src/client/api.ts"() {
       "use strict";
@@ -766,6 +767,7 @@
       OFFLINE = { ok: false, error: "offline" };
       READ_CACHE = /* @__PURE__ */ new Set(["overview", "packView", "assignableLists"]);
       readCache = /* @__PURE__ */ new Map();
+      lastCurrency = null;
     }
   });
 

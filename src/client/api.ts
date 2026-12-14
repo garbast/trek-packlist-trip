@@ -32,11 +32,17 @@ function isNetworkFailure(err: unknown): boolean {
   return code !== undefined && code !== null && typeof code !== 'number';
 }
 
-async function send(route: Route, input: unknown, currency?: string | null): Promise<Result<unknown>> {
+/**
+ * The display currency of the last call. Queued edits are sent without a context, but the
+ * Gear Closet bridge requires the key (null is fine: it falls back to EUR).
+ */
+let lastCurrency: string | null = null;
+
+async function send(route: Route, input: unknown, currency: string | null = lastCurrency): Promise<Result<unknown>> {
   try {
     const response = await trek.invoke(`/${route}`, {
       method: 'POST',
-      body: currency === undefined ? { input } : { currency, input },
+      body: { currency, input },
     });
     return isEnvelope(response) ? response : INTERNAL;
   } catch (err) {
@@ -46,6 +52,7 @@ async function send(route: Route, input: unknown, currency?: string | null): Pro
 
 export async function call<T>(route: Route, input: unknown, ctx: TripCtx): Promise<Result<T>> {
   const cacheKey = READ_CACHE.has(route) ? `${route}:${JSON.stringify(input)}` : null;
+  lastCurrency = ctx.currency;
   const result = await send(route, input, ctx.currency);
   if (result.ok === false && result.error === 'offline') {
     offline.markOffline();
