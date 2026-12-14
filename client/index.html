@@ -29,9 +29,9 @@
     /* Narrow screens scroll the table sideways instead of squeezing the columns. */
     .gc-table { min-width: 48em; }
     .gc-group-title { margin-block: 0 0.5rem; padding-inline: 8px; }
-    /* Phone: list name, count and progress dock at the top of the frame. The bar spans the
-       shell padding (16px) and takes the screen colour so the rows slide under it unseen. */
-    .gc-progress--sticky {
+    /* List name, count and progress dock at the top of the frame. The bar spans the shell
+       padding (16px) and takes the screen colour so the rows slide under it unseen. */
+    .gc-progress {
       position: sticky; top: 0; z-index: 1;
       margin-inline: -16px; padding: 8px 16px;
       background: var(--m-bg, var(--bg-primary, Canvas));
@@ -46,6 +46,20 @@
     .gc-rows > li + li, .gc-row-sum { border-top: 1px solid var(--m-rowbr, var(--border-primary, rgba(127, 127, 127, 0.2))); }
     .gc-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline-end: 4px; }
     .gc-group-head .gc-group-title { margin-block: 0; }
+    /* The category title is the collapse button; it keeps the heading's look. */
+    .gc-group-toggle {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0;
+      border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+    }
+    .gc-chevron {
+      width: 0.45em; height: 0.45em; flex: none; margin-inline-end: 2px;
+      border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor;
+      transform: rotate(45deg); transition: transform 0.15s;
+    }
+    .gc-group-toggle[aria-expanded="false"] .gc-chevron { transform: rotate(-45deg); }
+    [dir="rtl"] .gc-group-toggle[aria-expanded="false"] .gc-chevron { transform: rotate(135deg); }
+    /* .trek-stack sets display: flex, which would win over the hidden attribute. */
+    .gc-card [hidden] { display: none !important; }
     .gc-hide-packed { white-space: nowrap; }
     .gc-hint-line { justify-content: space-between; flex-wrap: nowrap; }
     .gc-hint-line > p { margin: 0; min-width: 0; }
@@ -1065,11 +1079,17 @@
     const hideTouched = _2(false);
     const [undo, setUndo] = s2(null);
     const undoTimer = _2(null);
+    const [collapsed, setCollapsed] = s2(/* @__PURE__ */ new Set());
+    const collapseTouched = _2(false);
     y2(() => {
       if (tripId === null) return;
       let alive = true;
       void readSession(hideKey(tripId)).then((value) => {
         if (alive && !hideTouched.current && typeof value === "boolean") setHidePacked(value);
+      });
+      void readSession(collapsedKey(tripId)).then((value) => {
+        if (!alive || collapseTouched.current || !Array.isArray(value)) return;
+        setCollapsed(new Set(value.filter((key) => typeof key === "string")));
       });
       return () => {
         alive = false;
@@ -1179,6 +1199,14 @@
       if (tripId !== null) writeSession(hideKey(tripId), hide);
       if (!hide) dismissUndo();
     };
+    const changeCollapsed = (key, collapse) => {
+      collapseTouched.current = true;
+      const next = new Set(collapsed);
+      if (collapse) next.add(key);
+      else next.delete(key);
+      setCollapsed(next);
+      if (tripId !== null) writeSession(collapsedKey(tripId), [...next]);
+    };
     const isOk = loaded?.state === "ok" && !!loaded.list;
     if (loadError && !loaded) return /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() });
     if (!loaded) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
@@ -1208,7 +1236,9 @@
           changeButton,
           pickerPanel: isOk ? pickerPanel : null,
           hidePacked,
-          onHidePacked: changeHidePacked
+          onHidePacked: changeHidePacked,
+          collapsed,
+          onCollapse: changeCollapsed
         }
       ),
       !isOk && pickerPanel && /* @__PURE__ */ a3("div", { class: "trek-stack", children: pickerPanel }),
@@ -1237,7 +1267,9 @@
     changeButton,
     pickerPanel,
     hidePacked,
-    onHidePacked
+    onHidePacked,
+    collapsed,
+    onCollapse
   }) {
     if (view.state === "unavailable") return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.unavailable") });
     if (view.state !== "ok" || !view.list) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.noList") });
@@ -1248,7 +1280,7 @@
     const pct = total > 0 ? Math.round(packed / total * 100) : 0;
     const { totals } = list;
     return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: ctx.compact ? "trek-stack gc-progress gc-progress--sticky" : "trek-stack gc-progress", children: [
+      /* @__PURE__ */ a3("div", { class: "trek-stack gc-progress", children: [
         /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:space-between", children: [
           /* @__PURE__ */ a3("h2", { class: "trek-title", children: list.name }),
           ctx.compact ? /* @__PURE__ */ a3("span", { class: "trek-cluster", children: [
@@ -1292,14 +1324,17 @@
         ] })
       ] }),
       ctx.compact && hidePacked && total > 0 && packed === total && /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("pack.allPacked") }),
-      list.groups.map((group) => /* @__PURE__ */ a3(
+      list.groups.map((group, index) => /* @__PURE__ */ a3(
         Group,
         {
           group,
+          index,
           ctx,
           canTick: view.canTick,
           isPacked,
           hidePacked,
+          collapsed: collapsed.has(groupKey(group)),
+          onCollapse: (next) => onCollapse(groupKey(group), next),
           onToggle
         },
         group.name ?? ""
@@ -1351,29 +1386,39 @@
   }
   function Group({
     group,
+    index,
     ctx,
     canTick,
     isPacked,
     hidePacked,
+    collapsed,
+    onCollapse,
     onToggle
   }) {
     const title = group.name ?? t3("pack.uncategorized");
-    if (ctx.compact) {
-      const packedHere = group.entries.filter((e3) => isPacked(e3.itemId)).length;
-      const shown = hidePacked ? group.entries.filter((e3) => !isPacked(e3.itemId)) : group.entries;
-      if (shown.length === 0 && group.entries.length > 0) return null;
-      return /* @__PURE__ */ a3("section", { class: "trek-glass trek-stack gc-card", style: "padding:12px", "aria-label": title, children: [
-        /* @__PURE__ */ a3("div", { class: "gc-group-head", children: [
-          /* @__PURE__ */ a3("h3", { class: "trek-subtitle gc-group-title", children: title }),
-          /* @__PURE__ */ a3(
-            "span",
-            {
-              class: "trek-countpill",
-              "aria-label": t3("pack.progress", { packed: packedHere, total: group.entries.length }),
-              children: `${packedHere}/${group.entries.length}`
-            }
-          )
-        ] }),
+    const packedHere = group.entries.filter((e3) => isPacked(e3.itemId)).length;
+    const shown = ctx.compact && hidePacked ? group.entries.filter((e3) => !isPacked(e3.itemId)) : group.entries;
+    if (shown.length === 0 && group.entries.length > 0) return null;
+    const bodyId = `gc-group-${index}`;
+    return /* @__PURE__ */ a3("section", { class: "trek-glass trek-stack gc-card", style: "padding:12px", "aria-label": title, children: [
+      /* @__PURE__ */ a3("div", { class: "gc-group-head", children: [
+        /* @__PURE__ */ a3("h3", { class: "trek-subtitle gc-group-title", children: /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "gc-group-toggle",
+            "aria-expanded": !collapsed,
+            "aria-controls": bodyId,
+            onClick: () => onCollapse(!collapsed),
+            children: [
+              /* @__PURE__ */ a3("span", { class: "gc-chevron", "aria-hidden": "true" }),
+              title
+            ]
+          }
+        ) }),
+        /* @__PURE__ */ a3("span", { class: "trek-countpill", "aria-label": t3("pack.progress", { packed: packedHere, total: group.entries.length }), children: `${packedHere}/${group.entries.length}` })
+      ] }),
+      /* @__PURE__ */ a3("div", { id: bodyId, class: "trek-stack", hidden: collapsed, children: ctx.compact ? /* @__PURE__ */ a3($, { children: [
         /* @__PURE__ */ a3("ul", { class: "gc-rows", children: shown.map((entry) => /* @__PURE__ */ a3(
           EntryLine,
           {
@@ -1389,11 +1434,7 @@
           /* @__PURE__ */ a3("span", { children: t3("pack.total") }),
           /* @__PURE__ */ a3("span", { class: "num", children: weight(group.weightCg, ctx) })
         ] })
-      ] });
-    }
-    return /* @__PURE__ */ a3("section", { class: "trek-glass trek-stack gc-card", style: "padding:12px", "aria-label": title, children: [
-      /* @__PURE__ */ a3("h3", { class: "trek-subtitle gc-group-title", children: title }),
-      /* @__PURE__ */ a3("div", { class: "gc-table-wrap", children: /* @__PURE__ */ a3("table", { class: "trek-table gc-table", children: [
+      ] }) : /* @__PURE__ */ a3("div", { class: "gc-table-wrap", children: /* @__PURE__ */ a3("table", { class: "trek-table gc-table", children: [
         /* @__PURE__ */ a3(Columns, {}),
         /* @__PURE__ */ a3("thead", { children: /* @__PURE__ */ a3("tr", { children: [
           /* @__PURE__ */ a3("th", { scope: "col", children: t3("pack.col.name") }),
@@ -1404,7 +1445,7 @@
           /* @__PURE__ */ a3("th", { scope: "col", class: "num", children: t3("pack.col.price") }),
           /* @__PURE__ */ a3("th", { scope: "col", class: "center", children: t3("pack.col.actions") })
         ] }) }),
-        /* @__PURE__ */ a3("tbody", { children: group.entries.map((entry) => /* @__PURE__ */ a3(
+        /* @__PURE__ */ a3("tbody", { children: shown.map((entry) => /* @__PURE__ */ a3(
           EntryRow,
           {
             entry,
@@ -1421,7 +1462,7 @@
           /* @__PURE__ */ a3("td", { class: "num", children: /* @__PURE__ */ a3(Prices, { totals: group.price, ctx }) }),
           /* @__PURE__ */ a3("td", {})
         ] }) })
-      ] }) })
+      ] }) }) })
     ] });
   }
   function shownPrice(price) {
@@ -1534,7 +1575,7 @@
       }
     );
   }
-  var UNDO_MS, hideKey;
+  var UNDO_MS, hideKey, collapsedKey, groupKey;
   var init_PackView = __esm({
     "src/client/views/PackView.tsx"() {
       "use strict";
@@ -1548,6 +1589,8 @@
       init_jsxRuntime();
       UNDO_MS = 5e3;
       hideKey = (tripId) => `hidePacked:${tripId}`;
+      collapsedKey = (tripId) => `collapsed:${tripId}`;
+      groupKey = (group) => group.name ?? "";
     }
   });
 

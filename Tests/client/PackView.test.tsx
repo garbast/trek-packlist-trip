@@ -251,7 +251,7 @@ describe('PackView', () => {
       renderView({ ctx: compact });
       await screen.findByText('Alps');
       const button = screen.getByRole('button', { name: 'Hide packed' });
-      expect(button.closest('.gc-progress--sticky')).toBeTruthy();
+      expect(button.closest('.gc-progress')).toBeTruthy();
       fireEvent.click(button);
       expect(screen.getByRole('button', { name: 'Show packed' }).getAttribute('aria-pressed')).toBe('true');
       expect(screen.queryByText('Tent')).toBeNull();
@@ -349,18 +349,16 @@ describe('PackView', () => {
       expect(value('Price')).toBe('€210.00$20.00');
     });
 
-    it('docks the list name and progress only in the compact layout', async () => {
+    it('keeps the list name and progress in a bar of its own, in both layouts', async () => {
       const bar = () => screen.getByRole('progressbar').closest('.gc-progress')!;
-      renderView({ ctx: compact });
-      await screen.findByText('Alps');
-      expect(bar().classList.contains('gc-progress--sticky')).toBe(true);
-      // Sticky only holds within its parent, so the bar sits right in the pack view, not in the header.
-      expect(bar().closest('header')).toBeNull();
-      expect(within(bar() as HTMLElement).getByText('Alps')).toBeTruthy();
-      cleanup();
-      renderView();
-      await screen.findByText('Alps');
-      expect(bar().classList.contains('gc-progress--sticky')).toBe(false);
+      for (const layout of [compact, ctx]) {
+        renderView({ ctx: layout });
+        await screen.findByText('Alps');
+        // Sticky only holds within its parent, so the bar sits right in the pack view, not in the header.
+        expect(bar().parentElement!.tagName).toBe('SECTION');
+        expect(within(bar() as HTMLElement).getByText('Alps')).toBeTruthy();
+        cleanup();
+      }
     });
 
     it('shows read-only marks in the tick slot', async () => {
@@ -381,6 +379,49 @@ describe('PackView', () => {
       await waitFor(() => expect(setPackedCalls()).toHaveLength(1));
       expect(setPackedCalls()[0]![1].body.input).toEqual({ tripId: 1, itemId: 'b', packed: true });
     });
+  });
+
+  it('counts packed entries per category on the desktop too', async () => {
+    renderView();
+    await screen.findByText('Alps');
+    const pill = (name: string) => screen.getByRole('region', { name }).querySelector('.trek-countpill')!.textContent;
+    expect(pill('Shelter')).toBe('1/1');
+    expect(pill('Uncategorized')).toBe('0/2');
+  });
+
+  it('collapses a category in both layouts and remembers it per trip', async () => {
+    const stored = new Map<string, unknown>();
+    const session = {
+      get: vi.fn(async (key: string) => stored.get(key)),
+      set: vi.fn(async (key: string, value: unknown) => void stored.set(key, value)),
+    };
+    (globalThis as { trek?: { session?: unknown } }).trek!.session = session;
+    for (const layout of [ctx, { ...ctx, compact: true }]) {
+      stored.clear();
+      renderView({ ctx: layout });
+      await screen.findByText('Alps');
+      const toggle = screen.getByRole('button', { name: 'Shelter' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByRole('checkbox', { name: 'Tent' })).toBeNull();
+      // The header with its count stays, the other categories stay open.
+      expect(screen.getByRole('region', { name: 'Shelter' }).querySelector('.trek-countpill')!.textContent).toBe('1/1');
+      expect(screen.getByRole('checkbox', { name: 'Jacket' })).toBeTruthy();
+      expect(session.set).toHaveBeenLastCalledWith('collapsed:1', ['Shelter']);
+      cleanup();
+
+      // A fresh view of the trip starts with the category still collapsed.
+      renderView({ ctx: layout });
+      await screen.findByText('Alps');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Shelter' }).getAttribute('aria-expanded')).toBe('false'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Shelter' }));
+      expect(screen.getByRole('checkbox', { name: 'Tent' })).toBeTruthy();
+      expect(session.set).toHaveBeenLastCalledWith('collapsed:1', []);
+      cleanup();
+    }
   });
 
   it('shows per-currency totals when converted is null', async () => {

@@ -24,6 +24,9 @@ export interface PackViewProps {
 export const UNDO_MS = 5000;
 
 const hideKey = (tripId: number) => `hidePacked:${tripId}`;
+const collapsedKey = (tripId: number) => `collapsed:${tripId}`;
+/** Categories are remembered by name; the uncategorized one by the empty string. */
+const groupKey = (group: CategoryGroup) => group.name ?? '';
 
 export interface Progress {
   packed: number;
@@ -52,13 +55,20 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   // The entry that just vanished under "hide packed", offered back for UNDO_MS.
   const [undo, setUndo] = useState<{ itemId: string; name: string } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Collapsed categories, kept per trip in the session like the hide-packed choice.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const collapseTouched = useRef(false);
 
   useEffect(() => {
     if (tripId === null) return;
     let alive = true;
+    // A click before the store answered wins over the stored value.
     void readSession(hideKey(tripId)).then((value) => {
-      // A click before the store answered wins over the stored value.
       if (alive && !hideTouched.current && typeof value === 'boolean') setHidePacked(value);
+    });
+    void readSession(collapsedKey(tripId)).then((value) => {
+      if (!alive || collapseTouched.current || !Array.isArray(value)) return;
+      setCollapsed(new Set(value.filter((key): key is string => typeof key === 'string')));
     });
     return () => {
       alive = false;
@@ -182,6 +192,15 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
     if (!hide) dismissUndo();
   };
 
+  const changeCollapsed = (key: string, collapse: boolean) => {
+    collapseTouched.current = true;
+    const next = new Set(collapsed);
+    if (collapse) next.add(key);
+    else next.delete(key);
+    setCollapsed(next);
+    if (tripId !== null) writeSession(collapsedKey(tripId), [...next]);
+  };
+
   const isOk = loaded?.state === 'ok' && !!loaded.list;
   if (loadError && !loaded) return <Notice error={loadError} onRetry={() => void load()} />;
   if (!loaded) return <p class="trek-muted">{t('common.loading')}</p>;
@@ -219,6 +238,8 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
         pickerPanel={isOk ? pickerPanel : null}
         hidePacked={hidePacked}
         onHidePacked={changeHidePacked}
+        collapsed={collapsed}
+        onCollapse={changeCollapsed}
       />
       {!isOk && pickerPanel && <div class="trek-stack">{pickerPanel}</div>}
       {undo && (
@@ -249,6 +270,8 @@ function Body({
   pickerPanel,
   hidePacked,
   onHidePacked,
+  collapsed,
+  onCollapse,
 }: {
   view: PackViewResult;
   ctx: TripCtx;
@@ -258,6 +281,8 @@ function Body({
   pickerPanel: ComponentChildren;
   hidePacked: boolean;
   onHidePacked(hide: boolean): void;
+  collapsed: ReadonlySet<string>;
+  onCollapse(key: string, collapsed: boolean): void;
 }) {
   if (view.state === 'unavailable') return <p class="trek-muted">{t('pack.unavailable')}</p>;
   if (view.state !== 'ok' || !view.list) return <p class="trek-muted">{t('pack.noList')}</p>;
@@ -270,8 +295,8 @@ function Body({
 
   return (
     <>
-      {/* A direct child of the pack view, so on a phone it can stay docked while the whole list scrolls. */}
-      <div class={ctx.compact ? 'trek-stack gc-progress gc-progress--sticky' : 'trek-stack gc-progress'}>
+      {/* A direct child of the pack view, so it can stay docked while the whole list scrolls. */}
+      <div class="trek-stack gc-progress">
         <div class="trek-cluster" style="justify-content:space-between">
           <h2 class="trek-title">{list.name}</h2>
           {ctx.compact ? (
@@ -323,14 +348,17 @@ function Body({
       {ctx.compact && hidePacked && total > 0 && packed === total && (
         <p class="trek-muted">{t('pack.allPacked')}</p>
       )}
-      {list.groups.map((group) => (
+      {list.groups.map((group, index) => (
         <Group
           key={group.name ?? ''}
           group={group}
+          index={index}
           ctx={ctx}
           canTick={view.canTick}
           isPacked={isPacked}
           hidePacked={hidePacked}
+          collapsed={collapsed.has(groupKey(group))}
+          onCollapse={(next) => onCollapse(groupKey(group), next)}
           onToggle={onToggle}
         />
       ))}
@@ -416,95 +444,113 @@ function Prices({ totals, ctx }: { totals: PriceTotals; ctx: TripCtx }) {
 
 function Group({
   group,
+  index,
   ctx,
   canTick,
   isPacked,
   hidePacked,
+  collapsed,
+  onCollapse,
   onToggle,
 }: {
   group: CategoryGroup;
+  index: number;
   ctx: TripCtx;
   canTick: boolean;
   isPacked(itemId: string): boolean;
   hidePacked: boolean;
+  collapsed: boolean;
+  onCollapse(collapsed: boolean): void;
   onToggle(itemId: string, packed: boolean): void;
 }) {
   const title = group.name ?? t('pack.uncategorized');
-  if (ctx.compact) {
-    const packedHere = group.entries.filter((e) => isPacked(e.itemId)).length;
-    const shown = hidePacked ? group.entries.filter((e) => !isPacked(e.itemId)) : group.entries;
-    // A fully packed category disappears with its entries instead of leaving an empty card.
-    if (shown.length === 0 && group.entries.length > 0) return null;
-    return (
-      <section class="trek-glass trek-stack gc-card" style="padding:12px" aria-label={title}>
-        <div class="gc-group-head">
-          <h3 class="trek-subtitle gc-group-title">{title}</h3>
-          <span
-            class="trek-countpill"
-            aria-label={t('pack.progress', { packed: packedHere, total: group.entries.length })}
-          >{`${packedHere}/${group.entries.length}`}</span>
-        </div>
-        <ul class="gc-rows">
-          {shown.map((entry) => (
-            <EntryLine
-              key={entry.itemId}
-              entry={entry}
-              ctx={ctx}
-              canTick={canTick}
-              packed={isPacked(entry.itemId)}
-              onToggle={onToggle}
-            />
-          ))}
-        </ul>
-        <div class="gc-row-sum">
-          <span>{t('pack.total')}</span>
-          <span class="num">{weight(group.weightCg, ctx)}</span>
-        </div>
-      </section>
-    );
-  }
+  const packedHere = group.entries.filter((e) => isPacked(e.itemId)).length;
+  const shown = ctx.compact && hidePacked ? group.entries.filter((e) => !isPacked(e.itemId)) : group.entries;
+  // A fully packed category disappears with its entries instead of leaving an empty card.
+  if (shown.length === 0 && group.entries.length > 0) return null;
+  const bodyId = `gc-group-${index}`;
+
   return (
     <section class="trek-glass trek-stack gc-card" style="padding:12px" aria-label={title}>
-      <h3 class="trek-subtitle gc-group-title">{title}</h3>
-      <div class="gc-table-wrap">
-        <table class="trek-table gc-table">
-          <Columns />
-          <thead>
-            <tr>
-              <th scope="col">{t('pack.col.name')}</th>
-              <th scope="col">{t('pack.col.product')}</th>
-              <th scope="col">{t('pack.col.quantity')}</th>
-              <th scope="col">{t('pack.col.worn')}</th>
-              <th scope="col" class="num">{t('pack.col.weight')}</th>
-              <th scope="col" class="num">{t('pack.col.price')}</th>
-              <th scope="col" class="center">
-                {t('pack.col.actions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.entries.map((entry) => (
-              <EntryRow
-                key={entry.itemId}
-                entry={entry}
-                ctx={ctx}
-                canTick={canTick}
-                packed={isPacked(entry.itemId)}
-                onToggle={onToggle}
-              />
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={4} />
-              <td class="num">{weight(group.weightCg, ctx)}</td>
-              <td class="num">
-                <Prices totals={group.price} ctx={ctx} />
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
+      <div class="gc-group-head">
+        <h3 class="trek-subtitle gc-group-title">
+          <button
+            type="button"
+            class="gc-group-toggle"
+            aria-expanded={!collapsed}
+            aria-controls={bodyId}
+            onClick={() => onCollapse(!collapsed)}
+          >
+            <span class="gc-chevron" aria-hidden="true" />
+            {title}
+          </button>
+        </h3>
+        <span class="trek-countpill" aria-label={t('pack.progress', { packed: packedHere, total: group.entries.length })}>
+          {`${packedHere}/${group.entries.length}`}
+        </span>
+      </div>
+      <div id={bodyId} class="trek-stack" hidden={collapsed}>
+        {ctx.compact ? (
+          <>
+            <ul class="gc-rows">
+              {shown.map((entry) => (
+                <EntryLine
+                  key={entry.itemId}
+                  entry={entry}
+                  ctx={ctx}
+                  canTick={canTick}
+                  packed={isPacked(entry.itemId)}
+                  onToggle={onToggle}
+                />
+              ))}
+            </ul>
+            <div class="gc-row-sum">
+              <span>{t('pack.total')}</span>
+              <span class="num">{weight(group.weightCg, ctx)}</span>
+            </div>
+          </>
+        ) : (
+          <div class="gc-table-wrap">
+            <table class="trek-table gc-table">
+              <Columns />
+              <thead>
+                <tr>
+                  <th scope="col">{t('pack.col.name')}</th>
+                  <th scope="col">{t('pack.col.product')}</th>
+                  <th scope="col">{t('pack.col.quantity')}</th>
+                  <th scope="col">{t('pack.col.worn')}</th>
+                  <th scope="col" class="num">{t('pack.col.weight')}</th>
+                  <th scope="col" class="num">{t('pack.col.price')}</th>
+                  <th scope="col" class="center">
+                    {t('pack.col.actions')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((entry) => (
+                  <EntryRow
+                    key={entry.itemId}
+                    entry={entry}
+                    ctx={ctx}
+                    canTick={canTick}
+                    packed={isPacked(entry.itemId)}
+                    onToggle={onToggle}
+                  />
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={4} />
+                  <td class="num">{weight(group.weightCg, ctx)}</td>
+                  <td class="num">
+                    <Prices totals={group.price} ctx={ctx} />
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );
