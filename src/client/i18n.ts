@@ -44,6 +44,15 @@ const en = {
   'notice.generic': 'Something went wrong.',
   'notice.forbidden': 'You are not a member of this trip.',
   'notice.listAccess': 'You no longer have access to this list.',
+  'offline.offline': 'Offline',
+  'offline.waiting': 'Offline – {count} changes waiting',
+  'offline.saving': 'Saving…',
+  'offline.notPersisted': 'not kept if TREK is closed',
+  'offline.needsConnection': 'Needs a connection',
+  'offline.unavailable': 'Not available offline',
+  'offline.rejectedTitle': 'Some changes could not be saved',
+  'offline.rejectedOk': 'OK',
+  'common.close': 'Close',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -95,6 +104,15 @@ const de: Record<MessageKey, string> = {
   'notice.generic': 'Etwas ist schiefgelaufen.',
   'notice.forbidden': 'Du bist kein Mitglied dieser Reise.',
   'notice.listAccess': 'Du hast keinen Zugriff mehr auf diese Liste.',
+  'offline.offline': 'Offline',
+  'offline.waiting': 'Offline – {count} Änderungen warten',
+  'offline.saving': 'Speichere…',
+  'offline.notPersisted': 'geht verloren, wenn TREK geschlossen wird',
+  'offline.needsConnection': 'Braucht Verbindung',
+  'offline.unavailable': 'Offline nicht verfügbar',
+  'offline.rejectedTitle': 'Einige Änderungen konnten nicht gespeichert werden',
+  'offline.rejectedOk': 'OK',
+  'common.close': 'Schließen',
 };
 
 export const messages: Record<Language, Record<MessageKey, string>> = { de, en };

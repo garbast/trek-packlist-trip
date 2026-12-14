@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeContext } from '../../src/client/context';
+import { clearReadCache } from '../../src/client/api';
 import { setLanguage } from '../../src/client/i18n';
+import { offline } from '../../src/client/offline';
 import { ListPicker } from '../../src/client/views/ListPicker';
 import { PackView } from '../../src/client/views/PackView';
 import type { PackViewResult } from '../../src/shared/types';
@@ -146,5 +148,18 @@ describe('ListPicker', () => {
     expect(onAssigned).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox')).toBeTruthy();
     await waitFor(() => expect(invoke.mock.calls.filter(([p]) => p === '/assignableLists')).toHaveLength(2));
+  });
+
+  it('blocks Assign offline', async () => {
+    render(<ListPicker ctx={ctx} currentListId={null} onAssigned={() => {}} />);
+    const assign = await screen.findByRole('button', { name: 'Assign' });
+    invoke.mockImplementation(() => Promise.reject(Object.assign(new Error('Network Error'), { code: 'error' })));
+    act(() => offline.markOffline());
+    await waitFor(() => expect(assign.getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(assign);
+    expect(invoke.mock.calls.filter(([p]) => p === '/assignList')).toHaveLength(0);
+    expect(offline.state().hint).toBe('Needs a connection');
+    offline.reset();
+    clearReadCache();
   });
 });

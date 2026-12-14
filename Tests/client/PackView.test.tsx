@@ -3,7 +3,9 @@ import { useState } from 'preact/hooks';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeContext } from '../../src/client/context';
+import { clearReadCache } from '../../src/client/api';
 import { setLanguage } from '../../src/client/i18n';
+import { offline } from '../../src/client/offline';
 import { PackView, UNDO_MS } from '../../src/client/views/PackView';
 import type { EntryView, PackViewResult } from '../../src/shared/types';
 
@@ -97,11 +99,20 @@ beforeEach(() => {
   (globalThis as { trek?: unknown }).trek = { invoke };
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   setLanguage('en');
+  invoke.mockImplementation(async () => ({ ok: true, data: { ok: true } }));
+  offline.reset();
+  clearReadCache();
   delete (globalThis as { trek?: unknown }).trek;
 });
+
+const networkError = () => Promise.reject(Object.assign(new Error('Network Error'), { code: 'error' }));
+const goOffline = () => {
+  invoke.mockImplementation(networkError);
+  offline.markOffline();
+};
 
 const renderView = (props: Partial<Parameters<typeof PackView>[0]> = {}) =>
   render(<PackView ctx={ctx} memberId={7} refreshToken={0} onChanged={() => {}} {...props} />);
@@ -502,16 +513,18 @@ describe('PackView', () => {
     await screen.findByText('list no longer available');
   });
 
-  it('reverts a failed tick', async () => {
+  it('reverts a refused tick and names it for the rejection dialog', async () => {
     setPackedImpl = async () => ({ ok: false, error: 'forbidden' });
     const onChanged = vi.fn();
     renderView({ onChanged });
     await screen.findByText('Alps');
     fireEvent.click(screen.getByLabelText('Jacket'));
-    await screen.findByText('You no longer have access to this list.');
+    await waitFor(() => expect(offline.state().rejected).toEqual(['Jacket']));
     await waitFor(() => expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false));
     expect(screen.getByText('Alps')).toBeTruthy();
-    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // The refusal may mean the list changed: the parent re-fetches.
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the successful tick and reverts the failed one', async () => {
@@ -596,5 +609,75 @@ describe('PackView', () => {
     const firstGroup = screen.getByText('Shelter');
     expect(button.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(button.closest('header')).toBeTruthy();
+  });
+
+  describe('offline', () => {
+    it('ticks offline at once and says it waits', async () => {
+      const { container } = renderView();
+      await screen.findByText('Alps');
+      goOffline();
+      fireEvent.click(screen.getByLabelText('Jacket'));
+      expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(true);
+      expect(screen.getByRole('progressbar', { name: '2 of 3 packed' })).toBeTruthy();
+      const bar = container.querySelector('.gc-progress') as HTMLElement;
+      await waitFor(() => expect(within(bar).getByRole('status').textContent).toBe('Offline – 1 changes waiting'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(offline.pending('setPacked')[0]!.label).toBe('Jacket');
+    });
+
+    it('reload keeps queued tick', async () => {
+      const { rerender } = renderView();
+      await screen.findByText('Alps');
+      goOffline();
+      fireEvent.click(screen.getByLabelText('Jacket'));
+      rerender(<PackView ctx={ctx} memberId={7} refreshToken={1} onChanged={() => {}} />);
+      await new Promise((r) => setTimeout(r, 0));
+      expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('sends the tick once back online and lets the parent re-fetch', async () => {
+      const onChanged = vi.fn();
+      renderParent(onChanged);
+      await screen.findByText('Alps');
+      goOffline();
+      fireEvent.click(screen.getByLabelText('Jacket'));
+      invoke.mockImplementation(async (path: string, init: { body: { input: { itemId: string; packed: boolean } } }) => {
+        if (path === '/packView') return { ok: true, data: structuredClone(server) };
+        if (path === '/setPacked') return setPackedImpl(init.body.input);
+        return { ok: false, error: 'internal' };
+      });
+      server = view({}, ['a', 'b']);
+      offline.markOnline();
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+      expect(setPackedCalls().map(([, init]) => init.body.input)).toEqual([{ tripId: 1, itemId: 'b', packed: true }]);
+    });
+
+    it('keeps the undo hint working offline', async () => {
+      renderView({ ctx: { ...ctx, compact: true } });
+      await screen.findByText('Alps');
+      fireEvent.click(screen.getByRole('button', { name: 'Hide packed' }));
+      goOffline();
+      fireEvent.click(screen.getByLabelText('Jacket'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false);
+      expect(offline.pending('setPacked')[0]!.input).toEqual({ tripId: 1, itemId: 'b', packed: false });
+    });
+
+    it('blocks Change list offline', async () => {
+      renderView();
+      await screen.findByText('Alps');
+      goOffline();
+      const change = screen.getByRole('button', { name: 'Change list' });
+      await waitFor(() => expect(change.getAttribute('aria-disabled')).toBe('true'));
+      fireEvent.click(change);
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(offline.state().hint).toBe('Needs a connection');
+    });
+
+    it('says a view never loaded is not available offline', async () => {
+      goOffline();
+      renderView({ memberId: 9 });
+      expect((await screen.findByRole('alert')).textContent).toContain('Not available offline');
+    });
   });
 });

@@ -99,6 +99,16 @@
     }
     .gc-undo > span { min-width: 0; overflow-wrap: anywhere; }
     .gc-undo > button { flex: none; }
+    /* Offline: the connection line in the docked bar, controls that need the server, and the
+       dialog naming refused changes (same look as the Gear Closet's modal). */
+    .gc-offline-status { min-width: 0; font-size: 0.87em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gc-offline-disabled { opacity: 0.5; cursor: not-allowed; }
+    .gc-rejected { margin: 0; padding-inline-start: 1.2em; }
+    .gc-modal-backdrop {
+      position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center;
+      padding: 32px 16px; overflow-y: auto; background: rgba(0, 0, 0, 0.45);
+    }
+    .gc-modal-backdrop > .trek-glass.gc-modal { width: 100%; max-width: 32rem; margin: auto 0; padding: 16px; background: var(--bg-primary, Canvas); }
   </style>
 </head>
 <body>

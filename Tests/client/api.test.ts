@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { call } from '../../src/client/api';
+import { call, clearReadCache, probeServer, sendEdit } from '../../src/client/api';
+import { offline } from '../../src/client/offline';
 import type { TripCtx } from '../../src/client/context';
 
 const ctx: TripCtx = {
@@ -12,7 +14,11 @@ function stub(invoke: (sub: string, opts: { method: string; body: unknown }) => 
 
 afterEach(() => {
   delete (globalThis as { trek?: unknown }).trek;
+  clearReadCache();
+  offline.reset();
 });
+
+const networkError = () => Promise.reject(Object.assign(new Error('Network Error'), { code: 'error' }));
 
 describe('call', () => {
   it('call posts currency and input', async () => {
@@ -38,5 +44,64 @@ describe('call', () => {
   it('turns a non-envelope value into internal', async () => {
     stub(() => Promise.resolve({ data: 1 }));
     await expect(call('overview', {}, ctx)).resolves.toEqual({ ok: false, error: 'internal' });
+  });
+
+  it('answers offline for a network failure and marks the queue offline', async () => {
+    stub(networkError);
+    await expect(call('setPacked', {}, ctx)).resolves.toEqual({ ok: false, error: 'offline' });
+    expect(offline.state().connection).toBe('offline');
+  });
+
+  it('answers a cached read offline with the last success', async () => {
+    const invoke = vi.fn().mockResolvedValueOnce({ ok: true, data: { members: [] } }).mockImplementation(networkError);
+    stub(invoke);
+    await call('overview', { tripId: 3 }, ctx);
+    await expect(call('overview', { tripId: 3 }, ctx)).resolves.toEqual({ ok: true, data: { members: [] } });
+    await expect(call('overview', { tripId: 4 }, ctx)).resolves.toEqual({ ok: false, error: 'offline' });
+  });
+
+  it('does not cache error envelopes or writes', async () => {
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: 'forbidden' })
+      .mockResolvedValueOnce({ ok: true, data: { ok: true } })
+      .mockImplementation(networkError);
+    stub(invoke);
+    await call('packView', { tripId: 3, memberId: 7 }, ctx);
+    await call('setPacked', { tripId: 3 }, ctx);
+    await expect(call('packView', { tripId: 3, memberId: 7 }, ctx)).resolves.toEqual({ ok: false, error: 'offline' });
+    await expect(call('setPacked', { tripId: 3 }, ctx)).resolves.toEqual({ ok: false, error: 'offline' });
+  });
+
+  it('marks the queue online after a success while offline', async () => {
+    stub(networkError);
+    await call('overview', {}, ctx);
+    stub(() => Promise.resolve({ ok: true, data: {} }));
+    await call('overview', {}, ctx);
+    expect(offline.state().connection).not.toBe('offline');
+  });
+});
+
+describe('sendEdit', () => {
+  const edit = { key: 'k', op: 'setPacked', input: { tripId: 3, itemId: 'a', packed: true }, label: 'Tent' };
+
+  it('reports ok, offline and rejected', async () => {
+    stub(() => Promise.resolve({ ok: true, data: { ok: true } }));
+    await expect(sendEdit(edit)).resolves.toBe('ok');
+    stub(networkError);
+    await expect(sendEdit(edit)).resolves.toBe('offline');
+    stub(() => Promise.resolve({ ok: false, error: 'forbidden' }));
+    await expect(sendEdit(edit)).resolves.toBe('rejected');
+  });
+});
+
+describe('probeServer', () => {
+  it('ignores the cache', async () => {
+    const invoke = vi.fn().mockResolvedValueOnce({ ok: true, data: [] }).mockImplementation(networkError);
+    stub(invoke);
+    await call('assignableLists', {}, ctx);
+    await expect(probeServer()).resolves.toBe(false);
+    stub(() => Promise.resolve({ ok: true, data: [] }));
+    await expect(probeServer()).resolves.toBe(true);
   });
 });

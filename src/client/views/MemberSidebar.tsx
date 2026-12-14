@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { TripError } from '../../envelope';
 import type { MemberOverview } from '../../shared/types';
-import { call } from '../api';
+import { call, type ClientError } from '../api';
 import type { TripCtx } from '../context';
 import { t } from '../i18n';
 import { readSession, writeSession } from '../session';
@@ -31,7 +30,7 @@ function writeStored(tripId: number, id: number): void {
 
 export function MemberSidebar({ ctx, selectedId, onSelect, refreshToken, onRefresh, live }: MemberSidebarProps) {
   const [loaded, setLoaded] = useState<{ tripId: number; members: MemberOverview[] } | null>(null);
-  const [errored, setErrored] = useState<{ tripId: number; error: TripError } | null>(null);
+  const [errored, setErrored] = useState<{ tripId: number; error: ClientError } | null>(null);
   const counter = useRef(0);
   const tripRef = useRef(ctx.tripId);
   tripRef.current = ctx.tripId;

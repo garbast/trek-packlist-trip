@@ -1,7 +1,10 @@
-import type { TripError } from '../../envelope';
+import type { ClientError } from '../api';
 import { t, type MessageKey } from '../i18n';
 
-const TEXT: Partial<Record<TripError, MessageKey>> = {
+type NoticeError = ClientError;
+
+const TEXT: Partial<Record<NoticeError, MessageKey>> = {
+  offline: 'offline.unavailable',
   not_configured: 'notice.secret',
   secret_mismatch: 'notice.secret',
   core_unavailable: 'notice.core',
@@ -9,17 +12,17 @@ const TEXT: Partial<Record<TripError, MessageKey>> = {
 };
 
 // `forbidden` on a mutation means the list is no longer accessible, not that the user left the trip.
-const MUTATION_TEXT: Partial<Record<TripError, MessageKey>> = { forbidden: 'notice.listAccess' };
+const MUTATION_TEXT: Partial<Record<NoticeError, MessageKey>> = { forbidden: 'notice.listAccess' };
 
 // Setup problems are fixable without a reload, so they offer Retry too; only a membership error does not.
-const NO_RETRY = new Set<TripError>(['forbidden']);
+const NO_RETRY = new Set<NoticeError>(['forbidden']);
 
 export function Notice({
   error,
   onRetry,
   mutation = false,
 }: {
-  error: TripError;
+  error: NoticeError;
   onRetry?: () => void;
   mutation?: boolean;
 }) {

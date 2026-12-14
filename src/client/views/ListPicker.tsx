@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { TripError } from '../../envelope';
-import { call } from '../api';
+import { call, type ClientError } from '../api';
 import type { TripCtx } from '../context';
 import { t } from '../i18n';
 import { Notice } from './Notice';
+import { useOnlineOnly } from './OfflineStatus';
 
 export interface ListPickerProps {
   ctx: TripCtx;
@@ -21,12 +21,13 @@ interface Option {
 export function ListPicker({ ctx, currentListId, onAssigned }: ListPickerProps) {
   const tripId = ctx.tripId;
   const [options, setOptions] = useState<Option[] | null>(null);
-  const [loadError, setLoadError] = useState<TripError | null>(null);
-  const [assignError, setAssignError] = useState<TripError | null>(null);
+  const [loadError, setLoadError] = useState<ClientError | null>(null);
+  const [assignError, setAssignError] = useState<ClientError | null>(null);
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  const onlineOnly = useOnlineOnly();
   const counter = useRef(0);
   const inFlight = useRef(false);
   const live = useRef({ ctx, onAssigned, tripId });
@@ -98,9 +99,8 @@ export function ListPicker({ ctx, currentListId, onAssigned }: ListPickerProps) 
         </select>
         <button
           type="button"
-          class="trek-btn"
           disabled={busy || selected === '' || selected === currentListId}
-          onClick={() => void assign()}
+          {...onlineOnly(() => void assign(), 'trek-btn')}
         >
           {t('picker.assign')}
         </button>

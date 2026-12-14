@@ -99,6 +99,16 @@
     }
     .gc-undo > span { min-width: 0; overflow-wrap: anywhere; }
     .gc-undo > button { flex: none; }
+    /* Offline: the connection line in the docked bar, controls that need the server, and the
+       dialog naming refused changes (same look as the Gear Closet's modal). */
+    .gc-offline-status { min-width: 0; font-size: 0.87em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gc-offline-disabled { opacity: 0.5; cursor: not-allowed; }
+    .gc-rejected { margin: 0; padding-inline-start: 1.2em; }
+    .gc-modal-backdrop {
+      position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center;
+      padding: 32px 16px; overflow-y: auto; background: rgba(0, 0, 0, 0.45);
+    }
+    .gc-modal-backdrop > .trek-glass.gc-modal { width: 100%; max-width: 32rem; margin: auto 0; padding: 16px; background: var(--bg-primary, Canvas); }
   </style>
 </head>
 <body>
@@ -226,24 +236,24 @@
     };
   }
   function N(t4, r3, i3, f4, u3, o4, e3, l3, c3, a4) {
-    var s3, p3, v3, w2, d3, k2, b, m3, M, C3, j2, H2, I2, q, A3, O3, P3, T2, N2 = r3.type;
+    var s3, p3, v3, w2, d3, k2, b, m3, M, C3, j3, H2, I2, q, A3, O3, P3, T2, N2 = r3.type;
     if (r3.constructor !== h) return null;
     128 & i3.__u && (c3 = 32 & i3.__u, s3 = i3.__c.__z) && (r3.__u |= c3, p3 = o4 = [], 8 == s3.nodeType ? l3 = V(s3, o4) : o4.push(s3), l3 = o4[0] || l3), (s3 = n.__b) && s3(r3);
     n: if ("function" == typeof N2) {
       v3 = e3.length;
       try {
-        if (m3 = r3.props, M = (s3 = N2.prototype) && s3.render, C3 = (s3 = N2.contextType) && f4[s3.__c], j2 = s3 ? C3 ? C3.props.value : s3.__ : f4, (w2 = i3.__c) ? (r3.__c = w2, 2 & w2.__g && (w2.__g |= 1)) : (M ? r3.__c = w2 = new N2(m3, j2) : (r3.__c = w2 = new x(m3, j2), w2.constructor = N2, w2.render = G), C3 && C3.sub(w2), w2.state || (w2.state = {}), w2.__n = f4, w2.__g |= 8, w2.__h = [], w2.__k = []), M && (w2.__s || (w2.__s = w2.state), N2.getDerivedStateFromProps && (w2.__s == w2.state && (w2.__s = _({}, w2.__s)), _(w2.__s, N2.getDerivedStateFromProps(m3, w2.__s)))), d3 = w2.props, k2 = w2.state, w2.__v = r3, i3.__c) {
-          if (m3 !== d3 && M && !N2.getDerivedStateFromProps && w2.componentWillReceiveProps && w2.componentWillReceiveProps(m3, j2), r3.__v == i3.__v && !(8 & w2.__g) || !(4 & w2.__g) && w2.shouldComponentUpdate && false === w2.shouldComponentUpdate(m3, w2.__s, j2)) {
+        if (m3 = r3.props, M = (s3 = N2.prototype) && s3.render, C3 = (s3 = N2.contextType) && f4[s3.__c], j3 = s3 ? C3 ? C3.props.value : s3.__ : f4, (w2 = i3.__c) ? (r3.__c = w2, 2 & w2.__g && (w2.__g |= 1)) : (M ? r3.__c = w2 = new N2(m3, j3) : (r3.__c = w2 = new x(m3, j3), w2.constructor = N2, w2.render = G), C3 && C3.sub(w2), w2.state || (w2.state = {}), w2.__n = f4, w2.__g |= 8, w2.__h = [], w2.__k = []), M && (w2.__s || (w2.__s = w2.state), N2.getDerivedStateFromProps && (w2.__s == w2.state && (w2.__s = _({}, w2.__s)), _(w2.__s, N2.getDerivedStateFromProps(m3, w2.__s)))), d3 = w2.props, k2 = w2.state, w2.__v = r3, i3.__c) {
+          if (m3 !== d3 && M && !N2.getDerivedStateFromProps && w2.componentWillReceiveProps && w2.componentWillReceiveProps(m3, j3), r3.__v == i3.__v && !(8 & w2.__g) || !(4 & w2.__g) && w2.shouldComponentUpdate && false === w2.shouldComponentUpdate(m3, w2.__s, j3)) {
             r3.__v != i3.__v && (w2.props = m3, w2.state = w2.__s, w2.__g &= -9), r3.__e = i3.__e, r3.__k = i3.__k, r3.__k.some(function(n2) {
               n2 && (n2.__ = r3);
             }), y.push.apply(w2.__h, w2.__k), w2.__k = [], w2.__h.length && e3.push(w2), l3 = S(i3);
             break n;
           }
-          w2.componentWillUpdate && w2.componentWillUpdate(m3, w2.__s, j2), M && w2.componentDidUpdate && w2.__h.push(function() {
+          w2.componentWillUpdate && w2.componentWillUpdate(m3, w2.__s, j3), M && w2.componentDidUpdate && w2.__h.push(function() {
             w2.componentDidUpdate(d3, k2, b);
           });
         } else M && !N2.getDerivedStateFromProps && w2.componentWillMount && w2.componentWillMount(), M && w2.componentDidMount && w2.__h.push(w2.componentDidMount);
-        w2.context = j2, w2.props = m3, w2.__P = t4, w2.__g &= -5, H2 = n.__r, I2 = M ? 1 : 25;
+        w2.context = j3, w2.props = m3, w2.__P = t4, w2.__g &= -5, H2 = n.__r, I2 = M ? 1 : 25;
         do {
           w2.__g &= -9, H2 && H2(r3), s3 = w2.render(w2.props, w2.state = w2.__s, w2.context);
         } while (8 & w2.__g && --I2);
@@ -429,6 +439,13 @@
       return n2;
     }, t4);
   }
+  function j2() {
+    for (var n2 = m2(11), t4 = r2.__v; !n2.__; ) {
+      var u3 = t4.__c || t4, o4 = u3.__m || !t4.__ && (u3.__m = ["P0", 0]);
+      o4 && (n2.__ = o4[0] + "-" + o4[1]++), t4 = t4.__;
+    }
+    return n2.__;
+  }
   function x2(n2) {
     for (var t4, r3 = [], u3 = function() {
       try {
@@ -596,7 +613,16 @@
         "notice.core": "The Gear Closet plugin is not installed or not enabled.",
         "notice.generic": "Something went wrong.",
         "notice.forbidden": "You are not a member of this trip.",
-        "notice.listAccess": "You no longer have access to this list."
+        "notice.listAccess": "You no longer have access to this list.",
+        "offline.offline": "Offline",
+        "offline.waiting": "Offline \u2013 {count} changes waiting",
+        "offline.saving": "Saving\u2026",
+        "offline.notPersisted": "not kept if TREK is closed",
+        "offline.needsConnection": "Needs a connection",
+        "offline.unavailable": "Not available offline",
+        "offline.rejectedTitle": "Some changes could not be saved",
+        "offline.rejectedOk": "OK",
+        "common.close": "Close"
       };
       de = {
         "common.loading": "L\xE4dt\u2026",
@@ -643,7 +669,16 @@
         "notice.core": "Das Plugin Gear Closet ist nicht installiert oder nicht aktiviert.",
         "notice.generic": "Etwas ist schiefgelaufen.",
         "notice.forbidden": "Du bist kein Mitglied dieser Reise.",
-        "notice.listAccess": "Du hast keinen Zugriff mehr auf diese Liste."
+        "notice.listAccess": "Du hast keinen Zugriff mehr auf diese Liste.",
+        "offline.offline": "Offline",
+        "offline.waiting": "Offline \u2013 {count} \xC4nderungen warten",
+        "offline.saving": "Speichere\u2026",
+        "offline.notPersisted": "geht verloren, wenn TREK geschlossen wird",
+        "offline.needsConnection": "Braucht Verbindung",
+        "offline.unavailable": "Offline nicht verf\xFCgbar",
+        "offline.rejectedTitle": "Einige \xC4nderungen konnten nicht gespeichert werden",
+        "offline.rejectedOk": "OK",
+        "common.close": "Schlie\xDFen"
       };
       messages = { de, en };
       language = "en";
@@ -682,22 +717,292 @@
     const v3 = value;
     return !!v3 && typeof v3 === "object" && (v3.ok === true || v3.ok === false && typeof v3.error === "string");
   }
-  async function call(route, input, ctx) {
+  function isNetworkFailure(err) {
+    const code = err?.code;
+    return code !== void 0 && code !== null && typeof code !== "number";
+  }
+  async function send(route, input, currency) {
     try {
       const response = await trek.invoke(`/${route}`, {
         method: "POST",
-        body: { currency: ctx.currency, input }
+        body: currency === void 0 ? { input } : { currency, input }
       });
       return isEnvelope(response) ? response : INTERNAL;
-    } catch {
-      return INTERNAL;
+    } catch (err) {
+      return isNetworkFailure(err) ? OFFLINE : INTERNAL;
     }
   }
-  var INTERNAL;
+  async function call(route, input, ctx) {
+    const cacheKey = READ_CACHE.has(route) ? `${route}:${JSON.stringify(input)}` : null;
+    const result = await send(route, input, ctx.currency);
+    if (result.ok === false && result.error === "offline") {
+      offline.markOffline();
+      const cached = cacheKey ? readCache.get(cacheKey) : void 0;
+      return cached ?? OFFLINE;
+    }
+    if (offline.state().connection === "offline") offline.markOnline();
+    if (cacheKey && result.ok) readCache.set(cacheKey, result);
+    return result;
+  }
+  async function sendEdit(edit) {
+    const result = await send(edit.op, edit.input);
+    if (result.ok) return "ok";
+    if (result.error === "offline") {
+      offline.markOffline();
+      return "offline";
+    }
+    return "rejected";
+  }
+  async function probeServer() {
+    const result = await send("assignableLists", {});
+    return !(result.ok === false && result.error === "offline");
+  }
+  var INTERNAL, OFFLINE, READ_CACHE, readCache;
   var init_api = __esm({
     "src/client/api.ts"() {
       "use strict";
+      init_offline();
       INTERNAL = { ok: false, error: "internal" };
+      OFFLINE = { ok: false, error: "offline" };
+      READ_CACHE = /* @__PURE__ */ new Set(["overview", "packView", "assignableLists"]);
+      readCache = /* @__PURE__ */ new Map();
+    }
+  });
+
+  // src/client/offline.ts
+  function isEdit(value) {
+    const v3 = value;
+    return !!v3 && typeof v3 === "object" && typeof v3.key === "string" && typeof v3.op === "string" && typeof v3.label === "string" && !!v3.input && typeof v3.input === "object";
+  }
+  function createOffline(opts) {
+    const sessionKey2 = opts.sessionKey ?? "pending";
+    const queue = /* @__PURE__ */ new Map();
+    const listeners = /* @__PURE__ */ new Set();
+    const flushedListeners = /* @__PURE__ */ new Set();
+    let connection = "online";
+    let persisted = true;
+    let rejected = [];
+    let hint = null;
+    let hintTimer = null;
+    let probeTimer = null;
+    let version = 0;
+    let flushing = false;
+    let catchingUp = false;
+    let generation = 0;
+    const recent = /* @__PURE__ */ new Map();
+    let snapshot = null;
+    const emit = () => {
+      snapshot = null;
+      listeners.forEach((l3) => l3());
+    };
+    const mirror = () => {
+      try {
+        const edits = [...queue.values()].map((q) => q.edit);
+        if (edits.length > 0 && new TextEncoder().encode(JSON.stringify(edits)).length <= SESSION_MAX_BYTES) {
+          persisted = true;
+          void Promise.resolve(trek.session.set(sessionKey2, edits)).catch(() => {
+          });
+        } else {
+          persisted = edits.length === 0;
+          void Promise.resolve(trek.session.remove(sessionKey2)).catch(() => {
+          });
+        }
+      } catch {
+      }
+    };
+    const put = (edit) => {
+      const current = queue.get(edit.key);
+      const merged = current ? { ...edit, input: { ...current.edit.input, ...edit.input } } : edit;
+      queue.set(edit.key, { edit: merged, version: ++version });
+    };
+    const stopProbe = () => {
+      if (probeTimer) clearInterval(probeTimer);
+      probeTimer = null;
+    };
+    const store = {
+      state() {
+        snapshot ??= { connection, pending: queue.size, persisted, rejected, hint };
+        return snapshot;
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      enqueue(edit) {
+        put(edit);
+        mirror();
+        emit();
+        if (connection === "online") void store.flush();
+      },
+      pending(op) {
+        const edits = [...queue.values()].map((q) => q.edit);
+        return op === void 0 ? edits : edits.filter((e3) => e3.op === op);
+      },
+      overlay(op) {
+        const merged = new Map(recent);
+        for (const [key, q] of queue) merged.set(key, q.edit);
+        const edits = [...merged.values()];
+        return op === void 0 ? edits : edits.filter((e3) => e3.op === op);
+      },
+      settle() {
+        if (recent.size === 0) return;
+        recent.clear();
+        emit();
+      },
+      markOffline() {
+        if (connection !== "offline") {
+          connection = "offline";
+          emit();
+        }
+        probeTimer ??= setInterval(() => {
+          if (document.visibilityState !== "visible") return;
+          void opts.probe().then(
+            (ok) => {
+              if (ok && connection === "offline") store.markOnline();
+            },
+            () => {
+            }
+          );
+        }, PROBE_MS);
+      },
+      markOnline() {
+        stopProbe();
+        if (connection === "offline") {
+          connection = "online";
+          if (queue.size > 0) catchingUp = true;
+          emit();
+        }
+        void store.flush();
+      },
+      async flush() {
+        if (flushing || connection === "offline" || queue.size === 0) return;
+        flushing = true;
+        const mine = generation;
+        if (catchingUp) connection = "flushing";
+        emit();
+        let changed = false;
+        while (queue.size > 0) {
+          const [key, entry] = queue.entries().next().value;
+          let result;
+          try {
+            result = await opts.send(entry.edit);
+          } catch {
+            result = "rejected";
+          }
+          if (mine !== generation) return;
+          if (result === "offline") break;
+          if (result === "rejected") {
+            rejected = [...rejected, entry.edit.label];
+            recent.delete(key);
+          } else {
+            recent.set(key, entry.edit);
+          }
+          changed = true;
+          const newer = queue.get(key);
+          if (newer?.version === entry.version) queue.delete(key);
+          else if (result === "ok" && newer && JSON.stringify(newer.edit.input) === JSON.stringify(entry.edit.input)) {
+            queue.delete(key);
+          } else if (result === "ok" && newer) {
+            queue.delete(key);
+            queue.set(key, newer);
+          }
+          mirror();
+          emit();
+        }
+        flushing = false;
+        if (queue.size > 0) {
+          store.markOffline();
+        } else {
+          connection = "online";
+          catchingUp = false;
+        }
+        emit();
+        if (changed) flushedListeners.forEach((l3) => l3());
+      },
+      async restore() {
+        let stored;
+        try {
+          stored = await trek.session.get(sessionKey2);
+        } catch {
+          return;
+        }
+        if (!Array.isArray(stored)) return;
+        const inMemory = new Map([...queue].map(([key, q]) => [key, q.edit]));
+        queue.clear();
+        for (const edit of stored.filter(isEdit)) {
+          put(inMemory.get(edit.key) ?? edit);
+          inMemory.delete(edit.key);
+        }
+        for (const edit of inMemory.values()) put(edit);
+        if (queue.size > 0) catchingUp = true;
+        mirror();
+        emit();
+        if (connection === "online") void store.flush();
+      },
+      dismissRejected() {
+        rejected = [];
+        emit();
+      },
+      showHint(text) {
+        if (hintTimer) clearTimeout(hintTimer);
+        hint = text;
+        emit();
+        hintTimer = setTimeout(() => {
+          hint = null;
+          hintTimer = null;
+          emit();
+        }, HINT_MS);
+      },
+      onFlushed(listener) {
+        flushedListeners.add(listener);
+        return () => flushedListeners.delete(listener);
+      },
+      reset() {
+        generation++;
+        queue.clear();
+        recent.clear();
+        rejected = [];
+        hint = null;
+        if (hintTimer) clearTimeout(hintTimer);
+        hintTimer = null;
+        stopProbe();
+        flushing = false;
+        catchingUp = false;
+        connection = "online";
+        mirror();
+        emit();
+      },
+      dispose() {
+        stopProbe();
+        if (hintTimer) clearTimeout(hintTimer);
+        globalThis.removeEventListener?.("online", onOnline);
+        globalThis.removeEventListener?.("offline", onOffline);
+      }
+    };
+    const onOnline = () => store.markOnline();
+    const onOffline = () => store.markOffline();
+    globalThis.addEventListener?.("online", onOnline);
+    globalThis.addEventListener?.("offline", onOffline);
+    return store;
+  }
+  function useOffline() {
+    const [state, setState] = s2(offline.state());
+    y2(() => {
+      setState(offline.state());
+      return offline.subscribe(() => setState(offline.state()));
+    }, []);
+    return state;
+  }
+  var PROBE_MS, HINT_MS, SESSION_MAX_BYTES, offline;
+  var init_offline = __esm({
+    "src/client/offline.ts"() {
+      "use strict";
+      init_hooks();
+      init_api();
+      PROBE_MS = 3e4;
+      HINT_MS = 3e3;
+      SESSION_MAX_BYTES = 1024;
+      offline = createOffline({ send: (edit) => sendEdit(edit), probe: () => probeServer() });
     }
   });
 
@@ -759,6 +1064,7 @@
       init_i18n();
       init_jsxRuntime();
       TEXT = {
+        offline: "offline.unavailable",
         not_configured: "notice.secret",
         secret_mismatch: "notice.secret",
         core_unavailable: "notice.core",
@@ -910,6 +1216,90 @@
     }
   });
 
+  // src/client/views/OfflineStatus.tsx
+  function OfflineStatus() {
+    const state = useOffline();
+    let text = "";
+    if (state.hint) text = state.hint;
+    else if (state.connection === "flushing") text = t3("offline.saving");
+    else if (state.connection === "offline") {
+      text = state.pending > 0 ? t3("offline.waiting", { count: state.pending }) : t3("offline.offline");
+      if (!state.persisted) text += ` (${t3("offline.notPersisted")})`;
+    }
+    if (!text) return null;
+    return /* @__PURE__ */ a3("span", { class: "trek-muted gc-offline-status", role: "status", children: text });
+  }
+  function RejectedModal() {
+    const { rejected } = useOffline();
+    if (rejected.length === 0) return null;
+    return /* @__PURE__ */ a3(RejectedDialog, { rejected });
+  }
+  function RejectedDialog({ rejected }) {
+    const titleId = j2();
+    const panel = _2(null);
+    const close = () => offline.dismissRejected();
+    y2(() => {
+      const opener = document.activeElement;
+      panel.current?.querySelector("button")?.focus({ preventScroll: true });
+      return () => opener?.focus?.();
+    }, []);
+    return /* @__PURE__ */ a3(
+      "div",
+      {
+        class: "gc-modal-backdrop",
+        onMouseDown: (e3) => {
+          if (e3.target === e3.currentTarget) close();
+        },
+        children: /* @__PURE__ */ a3(
+          "div",
+          {
+            ref: panel,
+            class: "trek-glass trek-stack gc-modal",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": titleId,
+            tabIndex: -1,
+            onKeyDown: (e3) => {
+              if (e3.key === "Escape") {
+                e3.stopPropagation();
+                close();
+              }
+            },
+            children: [
+              /* @__PURE__ */ a3("h2", { id: titleId, class: "trek-subtitle", style: "margin:0", children: t3("offline.rejectedTitle") }),
+              /* @__PURE__ */ a3("ul", { class: "gc-rejected", children: rejected.map((label, index) => /* @__PURE__ */ a3("li", { children: label }, index)) }),
+              /* @__PURE__ */ a3("div", { class: "trek-cluster", style: "justify-content:flex-end", children: /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn", onClick: close, children: t3("offline.rejectedOk") }) })
+            ]
+          }
+        )
+      }
+    );
+  }
+  function useOnlineOnly() {
+    const { connection } = useOffline();
+    return (action, cls) => {
+      if (connection !== "offline") return { class: cls, onClick: (e3) => action?.(e3) };
+      return {
+        "aria-disabled": "true",
+        class: cls ? `${cls} gc-offline-disabled` : "gc-offline-disabled",
+        title: t3("offline.needsConnection"),
+        onClick: (e3) => {
+          e3.preventDefault();
+          offline.showHint(t3("offline.needsConnection"));
+        }
+      };
+    };
+  }
+  var init_OfflineStatus = __esm({
+    "src/client/views/OfflineStatus.tsx"() {
+      "use strict";
+      init_hooks();
+      init_i18n();
+      init_offline();
+      init_jsxRuntime();
+    }
+  });
+
   // src/shared/money.ts
   function formatMoney(cents, currency, locale) {
     return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
@@ -975,6 +1365,7 @@
     const [selected, setSelected] = s2("");
     const [busy, setBusy] = s2(false);
     const [done, setDone] = s2(false);
+    const onlineOnly = useOnlineOnly();
     const counter = _2(0);
     const inFlight = _2(false);
     const live = _2({ ctx, onAssigned, tripId });
@@ -1039,9 +1430,8 @@
           "button",
           {
             type: "button",
-            class: "trek-btn",
             disabled: busy || selected === "" || selected === currentListId,
-            onClick: () => void assign(),
+            ...onlineOnly(() => void assign(), "trek-btn"),
             children: t3("picker.assign")
           }
         )
@@ -1056,6 +1446,7 @@
       init_api();
       init_i18n();
       init_Notice();
+      init_OfflineStatus();
       init_jsxRuntime();
     }
   });
@@ -1072,8 +1463,6 @@
     const tripId = ctx.tripId;
     const [loaded, setLoaded] = s2(null);
     const [loadError, setLoadError] = s2(null);
-    const [tickError, setTickError] = s2(null);
-    const [overlay, setOverlay] = s2({});
     const [changing, setChanging] = s2(false);
     const [hidePacked, setHidePacked] = s2(false);
     const hideTouched = _2(false);
@@ -1102,11 +1491,15 @@
       []
     );
     const counter = _2(0);
-    const desired = _2(/* @__PURE__ */ new Map());
-    const running = _2(false);
-    const lastSent = _2(/* @__PURE__ */ new Map());
     const live = _2({ ctx, onChanged, onProgress, tripId, memberId });
     live.current = { ctx, onChanged, onProgress, tripId, memberId };
+    const { connection } = useOffline();
+    const onlineOnly = useOnlineOnly();
+    const overlay = {};
+    for (const edit of offline.overlay("setPacked")) {
+      const input = edit.input;
+      if (input.tripId === tripId) overlay[input.itemId] = input.packed;
+    }
     const progress = progressOf(loaded, overlay);
     const packedCount = progress?.packed ?? -1;
     const totalCount = progress?.total ?? -1;
@@ -1126,8 +1519,8 @@
       }
       setLoadError(null);
       if (result.data.memberId === memberId) {
+        if (offline.state().connection !== "offline") offline.settle();
         setLoaded(result.data);
-        if (!running.current && desired.current.size === 0) setOverlay({});
       }
       return true;
     }, [tripId, memberId]);
@@ -1137,42 +1530,19 @@
     y2(
       () => () => {
         counter.current++;
-        desired.current.clear();
       },
       []
     );
-    const drain = F2(async () => {
-      if (running.current || tripId === null) return;
-      running.current = true;
-      let sent = false;
-      let failure = null;
-      const stale = () => live.current.tripId !== tripId || live.current.memberId !== memberId;
-      while (desired.current.size > 0 && !stale()) {
-        const [itemId, packed] = desired.current.entries().next().value;
-        desired.current.delete(itemId);
-        if (lastSent.current.get(itemId) === packed) continue;
-        const result = await call("setPacked", { tripId, itemId, packed }, live.current.ctx);
-        if (stale()) break;
-        if (!result.ok) {
-          failure = result.error;
-          desired.current.clear();
-          break;
-        }
-        lastSent.current.set(itemId, packed);
-        sent = true;
-      }
-      running.current = false;
-      lastSent.current.clear();
-      if (stale()) return;
-      if (failure) setTickError(failure);
-      if (sent) live.current.onChanged();
-      else await load();
-    }, [tripId, memberId, load]);
+    y2(() => offline.onFlushed(() => live.current.onChanged()), []);
     const toggle = (itemId, packed) => {
-      setTickError(null);
-      desired.current.set(itemId, packed);
-      setOverlay((current) => ({ ...current, [itemId]: packed }));
-      void drain();
+      if (tripId === null) return;
+      const entry = loaded?.list?.groups.flatMap((g3) => g3.entries).find((e3) => e3.itemId === itemId);
+      offline.enqueue({
+        key: packedKey(tripId, itemId),
+        op: "setPacked",
+        input: { tripId, itemId, packed },
+        label: entry?.name ?? itemId
+      });
     };
     const dismissUndo = () => {
       if (undoTimer.current) clearTimeout(undoTimer.current);
@@ -1208,10 +1578,11 @@
       if (tripId !== null) writeSession(collapsedKey(tripId), [...next]);
     };
     const isOk = loaded?.state === "ok" && !!loaded.list;
+    const isOff = connection === "offline";
     if (loadError && !loaded) return /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() });
     if (!loaded) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
-    const changeButton = loaded.canChange && isOk ? /* @__PURE__ */ a3("button", { type: "button", class: "trek-btn trek-btn--secondary", onClick: () => setChanging((open) => !open), children: t3("picker.change") }) : null;
-    const pickerPanel = loaded.canChange && (!isOk || changing) ? /* @__PURE__ */ a3(
+    const changeButton = loaded.canChange && isOk ? /* @__PURE__ */ a3("button", { type: "button", ...onlineOnly(() => setChanging((open) => !open), "trek-btn trek-btn--secondary"), children: t3("picker.change") }) : null;
+    const pickerPanel = loaded.canChange && (!isOk || changing && !isOff) ? /* @__PURE__ */ a3(
       ListPicker,
       {
         ctx,
@@ -1225,7 +1596,6 @@
     ) : null;
     return /* @__PURE__ */ a3("section", { class: "trek-stack", "aria-busy": false, children: [
       loadError && /* @__PURE__ */ a3(Notice, { error: loadError, onRetry: () => void load() }),
-      tickError && /* @__PURE__ */ a3(Notice, { error: tickError, mutation: true }),
       /* @__PURE__ */ a3(
         Body,
         {
@@ -1308,7 +1678,8 @@
             style: "display:block;height:6px;border-radius:3px;background:var(--trek-border, #ccc);overflow:hidden",
             children: /* @__PURE__ */ a3("span", { style: `display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)` })
           }
-        )
+        ),
+        /* @__PURE__ */ a3(OfflineStatus, {})
       ] }),
       ctx.compact ? /* @__PURE__ */ a3("header", { class: "trek-stack", children: [
         /* @__PURE__ */ a3("div", { class: "trek-cluster gc-hint-line", children: [
@@ -1575,7 +1946,7 @@
       }
     );
   }
-  var UNDO_MS, hideKey, collapsedKey, groupKey;
+  var UNDO_MS, hideKey, collapsedKey, packedKey, groupKey;
   var init_PackView = __esm({
     "src/client/views/PackView.tsx"() {
       "use strict";
@@ -1583,13 +1954,16 @@
       init_api();
       init_format();
       init_i18n();
+      init_offline();
       init_session();
       init_ListPicker();
       init_Notice();
+      init_OfflineStatus();
       init_jsxRuntime();
       UNDO_MS = 5e3;
       hideKey = (tripId) => `hidePacked:${tripId}`;
       collapsedKey = (tripId) => `collapsed:${tripId}`;
+      packedKey = (tripId, itemId) => `packed:${tripId}:${itemId}`;
       groupKey = (group) => group.name ?? "";
     }
   });
@@ -1597,6 +1971,7 @@
   // src/client/app.tsx
   function App() {
     const [ctx, setCtx] = s2(null);
+    y2(() => void offline.restore(), []);
     y2(
       () => trek.onContext((raw) => {
         const next = normalizeContext(raw);
@@ -1608,7 +1983,10 @@
       []
     );
     if (!ctx || ctx.tripId === null) return /* @__PURE__ */ a3("p", { class: "trek-muted", children: t3("common.loading") });
-    return /* @__PURE__ */ a3(TripShell, { ctx }, ctx.tripId);
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3(TripShell, { ctx }, ctx.tripId),
+      /* @__PURE__ */ a3(RejectedModal, {})
+    ] });
   }
   function usePolling(onPoll) {
     const latest = _2(onPoll);
@@ -1698,7 +2076,9 @@
       init_hooks();
       init_context();
       init_i18n();
+      init_offline();
       init_MemberSidebar();
+      init_OfflineStatus();
       init_PackView();
       init_jsxRuntime();
       POLL_MS = 3e4;

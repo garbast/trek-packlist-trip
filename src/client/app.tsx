@@ -2,11 +2,16 @@ import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { normalizeContext, type TripCtx } from './context';
 import { setLanguage, t } from './i18n';
+import { offline } from './offline';
 import { MemberSidebar } from './views/MemberSidebar';
+import { RejectedModal } from './views/OfflineStatus';
 import { PackView, type Progress } from './views/PackView';
 
 export function App() {
   const [ctx, setCtx] = useState<TripCtx | null>(null);
+
+  // Ticks queued before the frame was rebuilt in this app session.
+  useEffect(() => void offline.restore(), []);
 
   useEffect(
     () =>
@@ -21,7 +26,12 @@ export function App() {
   );
 
   if (!ctx || ctx.tripId === null) return <p class="trek-muted">{t('common.loading')}</p>;
-  return <TripShell key={ctx.tripId} ctx={ctx} />;
+  return (
+    <>
+      <TripShell key={ctx.tripId} ctx={ctx} />
+      <RejectedModal />
+    </>
+  );
 }
 
 /** How often the shell re-fetches, so other members' ticks show up without a click. */

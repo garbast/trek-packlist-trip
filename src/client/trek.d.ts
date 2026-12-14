@@ -28,6 +28,7 @@ export interface TrekBridge {
   session: {
     get(key: string): Promise<unknown>;
     set(key: string, value: unknown): Promise<unknown>;
+    remove(key: string): Promise<unknown>;
   };
 }
 

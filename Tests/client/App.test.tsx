@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/client/app';
+import { clearReadCache } from '../../src/client/api';
 import { setLanguage } from '../../src/client/i18n';
+import { offline } from '../../src/client/offline';
 
 let invoke: ReturnType<typeof vi.fn>;
 let visibilityHandlers: Array<(visible: boolean) => void>;
@@ -36,6 +38,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  offline.reset();
+  clearReadCache();
   setLanguage('en');
   delete (globalThis as { trek?: unknown }).trek;
 });
@@ -119,6 +123,32 @@ describe('App ticks', () => {
     await waitFor(() => expect(count('/setPacked')).toBe(1));
     expect(bars('1 of 2 packed')).toHaveLength(2);
     release();
+  });
+
+  it('own chip counts queued ticks offline', async () => {
+    render(<App />);
+    await screen.findByText('Alps');
+    await waitFor(() => expect(bars('0 of 2 packed')).toHaveLength(2));
+    invoke.mockImplementation(() => Promise.reject(Object.assign(new Error('Network Error'), { code: 'error' })));
+    offline.markOffline();
+    fireEvent.click(screen.getByLabelText('Tent'));
+    await waitFor(() => expect(bars('1 of 2 packed')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(bars('1 of 2 packed')).toHaveLength(2);
+  });
+
+  it('names refused ticks in one dialog', async () => {
+    invoke.mockImplementation(async (path: string) => {
+      if (path === '/overview') return { ok: true, data: { members } };
+      if (path === '/packView') return { ok: true, data: okView([]) };
+      return { ok: false, error: 'forbidden' };
+    });
+    render(<App />);
+    await screen.findByText('Alps');
+    fireEvent.click(screen.getByLabelText('Tent'));
+    const dialog = await screen.findByRole('dialog', { name: 'Some changes could not be saved' });
+    expect(dialog.textContent).toContain('Tent');
   });
 
   it('reloads the pack view and the sidebar once each after a tick', async () => {
@@ -250,5 +280,14 @@ describe('App layout', () => {
     await waitFor(() => expect(count('/packView')).toBe(1));
     expect(container.querySelector('.gc-shell--compact')).toBeNull();
     expect(screen.getByText('In this trip')).toBeTruthy();
+  });
+});
+
+describe('App offline queue', () => {
+  it('restores the queued ticks from the session on mount', async () => {
+    const get = vi.fn(async () => undefined);
+    (globalThis as { trek: { session: { get: unknown } } }).trek.session.get = get;
+    render(<App />);
+    await waitFor(() => expect(get).toHaveBeenCalledWith('pending'));
   });
 });

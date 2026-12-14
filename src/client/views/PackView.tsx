@@ -1,14 +1,15 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { TripError } from '../../envelope';
 import type { CategoryGroup, EntryView, Money, PackViewResult, PriceTotals } from '../../shared/types';
-import { call } from '../api';
+import { call, type ClientError } from '../api';
 import type { TripCtx } from '../context';
 import { money, weight } from '../format';
 import { t } from '../i18n';
+import { offline, useOffline } from '../offline';
 import { readSession, writeSession } from '../session';
 import { ListPicker } from './ListPicker';
 import { Notice } from './Notice';
+import { OfflineStatus, useOnlineOnly } from './OfflineStatus';
 
 export interface PackViewProps {
   ctx: TripCtx;
@@ -25,6 +26,9 @@ export const UNDO_MS = 5000;
 
 const hideKey = (tripId: number) => `hidePacked:${tripId}`;
 const collapsedKey = (tripId: number) => `collapsed:${tripId}`;
+/** The queue key of one entry's packed state. */
+export const packedKey = (tripId: number, itemId: string): string => `packed:${tripId}:${itemId}`;
+
 /** Categories are remembered by name; the uncategorized one by the empty string. */
 const groupKey = (group: CategoryGroup) => group.name ?? '';
 
@@ -44,9 +48,7 @@ function progressOf(view: PackViewResult | null, overlay: Record<string, boolean
 export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }: PackViewProps) {
   const tripId = ctx.tripId;
   const [loaded, setLoaded] = useState<PackViewResult | null>(null);
-  const [loadError, setLoadError] = useState<TripError | null>(null);
-  const [tickError, setTickError] = useState<TripError | null>(null);
-  const [overlay, setOverlay] = useState<Record<string, boolean>>({});
+  const [loadError, setLoadError] = useState<ClientError | null>(null);
   const [changing, setChanging] = useState(false);
   // Compact only: packed entries can be hidden so the open ones are all that is left.
   // The choice is kept per trip in the session, so it survives member switches and reloads.
@@ -83,12 +85,17 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   );
 
   const counter = useRef(0);
-  const desired = useRef(new Map<string, boolean>());
-  const running = useRef(false);
-  const lastSent = useRef(new Map<string, boolean>());
   const live = useRef({ ctx, onChanged, onProgress, tripId, memberId });
   live.current = { ctx, onChanged, onProgress, tripId, memberId };
 
+  // Ticks waiting in the queue (offline, or on their way) win over the loaded state.
+  const { connection } = useOffline();
+  const onlineOnly = useOnlineOnly();
+  const overlay: Record<string, boolean> = {};
+  for (const edit of offline.overlay('setPacked')) {
+    const input = edit.input as { tripId: number; itemId: string; packed: boolean };
+    if (input.tripId === tripId) overlay[input.itemId] = input.packed;
+  }
   const progress = progressOf(loaded, overlay);
   const packedCount = progress?.packed ?? -1;
   const totalCount = progress?.total ?? -1;
@@ -109,9 +116,8 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
     }
     setLoadError(null);
     if (result.data.memberId === memberId) {
+      if (offline.state().connection !== 'offline') offline.settle();
       setLoaded(result.data);
-      // Whichever load lands while the queue is idle is authoritative; a click in flight keeps its own state.
-      if (!running.current && desired.current.size === 0) setOverlay({});
     }
     return true;
   }, [tripId, memberId]);
@@ -123,45 +129,22 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   useEffect(
     () => () => {
       counter.current++;
-      desired.current.clear();
     },
     [],
   );
 
-  const drain = useCallback(async () => {
-    if (running.current || tripId === null) return;
-    running.current = true;
-    let sent = false;
-    let failure: TripError | null = null;
-    const stale = () => live.current.tripId !== tripId || live.current.memberId !== memberId;
-    while (desired.current.size > 0 && !stale()) {
-      const [itemId, packed] = desired.current.entries().next().value as [string, boolean];
-      desired.current.delete(itemId);
-      if (lastSent.current.get(itemId) === packed) continue;
-      const result = await call<{ ok: true }>('setPacked', { tripId, itemId, packed }, live.current.ctx);
-      if (stale()) break;
-      if (!result.ok) {
-        failure = result.error;
-        desired.current.clear();
-        break;
-      }
-      lastSent.current.set(itemId, packed);
-      sent = true;
-    }
-    running.current = false;
-    lastSent.current.clear();
-    if (stale()) return;
-    if (failure) setTickError(failure);
-    // A saved tick makes the parent re-fetch this view and the sidebar together; otherwise reload here.
-    if (sent) live.current.onChanged();
-    else await load();
-  }, [tripId, memberId, load]);
+  // A flush settled ticks (saved or refused): the parent re-fetches this view and the sidebar.
+  useEffect(() => offline.onFlushed(() => live.current.onChanged()), []);
 
   const toggle = (itemId: string, packed: boolean) => {
-    setTickError(null);
-    desired.current.set(itemId, packed);
-    setOverlay((current) => ({ ...current, [itemId]: packed }));
-    void drain();
+    if (tripId === null) return;
+    const entry = loaded?.list?.groups.flatMap((g) => g.entries).find((e) => e.itemId === itemId);
+    offline.enqueue({
+      key: packedKey(tripId, itemId),
+      op: 'setPacked',
+      input: { tripId, itemId, packed },
+      label: entry?.name ?? itemId,
+    });
   };
 
   const dismissUndo = () => {
@@ -202,18 +185,19 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   };
 
   const isOk = loaded?.state === 'ok' && !!loaded.list;
+  const isOff = connection === 'offline';
   if (loadError && !loaded) return <Notice error={loadError} onRetry={() => void load()} />;
   if (!loaded) return <p class="trek-muted">{t('common.loading')}</p>;
 
   // With a list the change button belongs to the header; without one the picker sits right under the notice.
   const changeButton =
     loaded.canChange && isOk ? (
-      <button type="button" class="trek-btn trek-btn--secondary" onClick={() => setChanging((open) => !open)}>
+      <button type="button" {...onlineOnly(() => setChanging((open) => !open), 'trek-btn trek-btn--secondary')}>
         {t('picker.change')}
       </button>
     ) : null;
   const pickerPanel =
-    loaded.canChange && (!isOk || changing) ? (
+    loaded.canChange && (!isOk || (changing && !isOff)) ? (
       <ListPicker
         key={`${loaded.state}:${loaded.list?.id ?? ''}`}
         ctx={ctx}
@@ -228,7 +212,6 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   return (
     <section class="trek-stack" aria-busy={false}>
       {loadError && <Notice error={loadError} onRetry={() => void load()} />}
-      {tickError && <Notice error={tickError} mutation />}
       <Body
         view={loaded}
         ctx={ctx}
@@ -325,6 +308,7 @@ function Body({
         >
           <span style={`display:block;height:100%;width:${pct}%;background:var(--trek-accent, currentColor)`} />
         </span>
+        <OfflineStatus />
       </div>
       {ctx.compact ? (
         <header class="trek-stack">
