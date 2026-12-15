@@ -785,6 +785,7 @@
     const queue = /* @__PURE__ */ new Map();
     const listeners = /* @__PURE__ */ new Set();
     const flushedListeners = /* @__PURE__ */ new Set();
+    const refusedListeners = /* @__PURE__ */ new Set();
     let connection = "online";
     let persisted = true;
     let rejected = [];
@@ -893,16 +894,19 @@
         while (queue.size > 0) {
           const [key, entry] = queue.entries().next().value;
           let result;
+          let error;
           try {
             result = await opts.send(entry.edit);
-          } catch {
+          } catch (err) {
             result = "rejected";
+            error = err;
           }
           if (mine !== generation) return;
           if (result === "offline") break;
           done.set(key, JSON.stringify(entry.edit.input));
           if (result === "rejected") {
-            rejected = [...rejected, entry.edit.label];
+            const taken = !catchingUp && [...refusedListeners].some((l3) => l3(entry.edit, error));
+            if (!taken) rejected = [...rejected, entry.edit.label];
             recent.delete(key);
           } else {
             recent.set(key, entry.edit);
@@ -969,6 +973,10 @@
       onFlushed(listener) {
         flushedListeners.add(listener);
         return () => flushedListeners.delete(listener);
+      },
+      onRefused(listener) {
+        refusedListeners.add(listener);
+        return () => refusedListeners.delete(listener);
       },
       reset() {
         generation++;

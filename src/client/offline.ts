@@ -39,6 +39,12 @@ export interface OfflineStore {
   dismissRejected(): void;
   showHint(text: string): void;
   onFlushed(listener: () => void): () => void;
+  /**
+   * Offers the server's refusal of an edit made online to the view that made it; a listener
+   * returning true takes it, otherwise it goes to the rejection modal like refusals after
+   * being offline.
+   */
+  onRefused(listener: (edit: PendingEdit, error: unknown) => boolean): () => void;
   dispose(): void;
   /** Drops queue, overlay, rejections and any send still on its way (tests). */
   reset(): void;
@@ -76,6 +82,7 @@ export function createOffline(opts: {
   const queue = new Map<string, { edit: PendingEdit; version: number }>();
   const listeners = new Set<() => void>();
   const flushedListeners = new Set<() => void>();
+  const refusedListeners = new Set<(edit: PendingEdit, error: unknown) => boolean>();
   let connection: Connection = 'online';
   let persisted = true;
   let rejected: string[] = [];
@@ -192,16 +199,19 @@ export function createOffline(opts: {
       while (queue.size > 0) {
         const [key, entry] = queue.entries().next().value as [string, { edit: PendingEdit; version: number }];
         let result: SendResult;
+        let error: unknown;
         try {
           result = await opts.send(entry.edit);
-        } catch {
+        } catch (err) {
           result = 'rejected';
+          error = err;
         }
         if (mine !== generation) return;
         if (result === 'offline') break;
         done.set(key, JSON.stringify(entry.edit.input));
         if (result === 'rejected') {
-          rejected = [...rejected, entry.edit.label];
+          const taken = !catchingUp && [...refusedListeners].some((l) => l(entry.edit, error));
+          if (!taken) rejected = [...rejected, entry.edit.label];
           recent.delete(key);
         } else {
           recent.set(key, entry.edit);
@@ -272,6 +282,10 @@ export function createOffline(opts: {
     onFlushed(listener) {
       flushedListeners.add(listener);
       return () => flushedListeners.delete(listener);
+    },
+    onRefused(listener) {
+      refusedListeners.add(listener);
+      return () => refusedListeners.delete(listener);
     },
     reset() {
       generation++;

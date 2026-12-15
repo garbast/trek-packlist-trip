@@ -410,6 +410,39 @@ describe('offline queue', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the refusal of an edit made online to a handler that takes it', async () => {
+    const error = new Error('conflict');
+    const store = make(async () => {
+      throw error;
+    });
+    const handler = vi.fn(() => true);
+    store.onRefused(handler);
+    store.enqueue(edit('a'));
+    await flushPromises();
+    expect(handler).toHaveBeenCalledWith(edit('a'), error);
+    expect(store.state().rejected).toEqual([]);
+  });
+
+  it('lists a refusal no handler takes', async () => {
+    const store = make(async () => 'rejected');
+    store.onRefused(() => false);
+    store.enqueue(edit('a'));
+    await flushPromises();
+    expect(store.state().rejected).toEqual(['a']);
+  });
+
+  it('lists refusals while catching up, handler or not', async () => {
+    const store = make(async () => 'rejected');
+    const handler = vi.fn(() => true);
+    store.onRefused(handler);
+    store.markOffline();
+    store.enqueue(edit('a'));
+    store.markOnline();
+    await flushPromises();
+    expect(handler).not.toHaveBeenCalled();
+    expect(store.state().rejected).toEqual(['a']);
+  });
+
   it('notifies subscribers', () => {
     const store = make(async () => 'ok');
     const listener = vi.fn();
