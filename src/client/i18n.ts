@@ -52,6 +52,8 @@ const en = {
   'offline.unavailable': 'Not available offline',
   'offline.rejectedTitle': 'Some changes could not be saved',
   'offline.rejectedOk': 'OK',
+  'offline.label.packed': '{name} – {list}: packed',
+  'offline.label.unpacked': '{name} – {list}: not packed',
   'common.close': 'Close',
 } as const;
 
@@ -112,6 +114,8 @@ const de: Record<MessageKey, string> = {
   'offline.unavailable': 'Offline nicht verfügbar',
   'offline.rejectedTitle': 'Einige Änderungen konnten nicht gespeichert werden',
   'offline.rejectedOk': 'OK',
+  'offline.label.packed': '{name} – {list}: gepackt',
+  'offline.label.unpacked': '{name} – {list}: nicht gepackt',
   'common.close': 'Schließen',
 };
 

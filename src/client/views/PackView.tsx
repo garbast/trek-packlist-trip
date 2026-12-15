@@ -92,9 +92,12 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
   const { connection } = useOffline();
   const onlineOnly = useOnlineOnly();
   const overlay: Record<string, boolean> = {};
-  for (const edit of offline.overlay('setPacked')) {
-    const input = edit.input as { tripId: number; itemId: string; packed: boolean };
-    if (input.tripId === tripId) overlay[input.itemId] = input.packed;
+  // setPacked ticks the viewer's own items only: another member's view of the same list stays as loaded.
+  if (loaded?.canTick) {
+    for (const edit of offline.overlay('setPacked')) {
+      const input = edit.input as { tripId: number; itemId: string; packed: boolean };
+      if (input.tripId === tripId) overlay[input.itemId] = input.packed;
+    }
   }
   const progress = progressOf(loaded, overlay);
   const packedCount = progress?.packed ?? -1;
@@ -143,7 +146,7 @@ export function PackView({ ctx, memberId, refreshToken, onChanged, onProgress }:
       key: packedKey(tripId, itemId),
       op: 'setPacked',
       input: { tripId, itemId, packed },
-      label: entry?.name ?? itemId,
+      label: t(packed ? 'offline.label.packed' : 'offline.label.unpacked', { name: entry?.name ?? itemId, list: loaded?.list?.name ?? '' }),
     });
   };
 

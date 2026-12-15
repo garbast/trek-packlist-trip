@@ -519,7 +519,7 @@ describe('PackView', () => {
     renderView({ onChanged });
     await screen.findByText('Alps');
     fireEvent.click(screen.getByLabelText('Jacket'));
-    await waitFor(() => expect(offline.state().rejected).toEqual(['Jacket']));
+    await waitFor(() => expect(offline.state().rejected).toEqual(['Jacket – Alps: packed']));
     await waitFor(() => expect((screen.getByLabelText('Jacket') as HTMLInputElement).checked).toBe(false));
     expect(screen.getByText('Alps')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -622,7 +622,7 @@ describe('PackView', () => {
       const bar = container.querySelector('.gc-progress') as HTMLElement;
       await waitFor(() => expect(within(bar).getByRole('status').textContent).toBe('Offline – 1 changes waiting'));
       expect(screen.queryByRole('alert')).toBeNull();
-      expect(offline.pending('setPacked')[0]!.label).toBe('Jacket');
+      expect(offline.pending('setPacked')[0]!.label).toBe('Jacket – Alps: packed');
     });
 
     it('reload keeps queued tick', async () => {
@@ -672,6 +672,26 @@ describe('PackView', () => {
       fireEvent.click(change);
       expect(screen.queryByRole('combobox')).toBeNull();
       expect(offline.state().hint).toBe('Needs a connection');
+    });
+
+    it("keeps queued own ticks off another member's view of the same list", async () => {
+      renderView();
+      await screen.findByText('Alps');
+      goOffline();
+      fireEvent.click(screen.getByLabelText('Jacket'));
+      cleanup();
+      clearReadCache();
+      // Member 5's view answers; the queued tick still cannot be sent.
+      invoke.mockImplementation(async (path: string) => {
+        if (path === '/packView') return { ok: true, data: view({ canTick: false, memberId: 5 }, ['a']) };
+        return networkError();
+      });
+      const onProgress = vi.fn();
+      renderView({ memberId: 5, onProgress });
+      await screen.findByText('Alps');
+      expect(screen.getAllByRole('img', { name: 'packed' })).toHaveLength(1);
+      await waitFor(() => expect(onProgress).toHaveBeenLastCalledWith({ packed: 1, total: 3 }));
+      expect(offline.pending('setPacked')).toHaveLength(1);
     });
 
     it('says a view never loaded is not available offline', async () => {

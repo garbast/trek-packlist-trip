@@ -622,6 +622,8 @@
         "offline.unavailable": "Not available offline",
         "offline.rejectedTitle": "Some changes could not be saved",
         "offline.rejectedOk": "OK",
+        "offline.label.packed": "{name} \u2013 {list}: packed",
+        "offline.label.unpacked": "{name} \u2013 {list}: not packed",
         "common.close": "Close"
       };
       de = {
@@ -678,6 +680,8 @@
         "offline.unavailable": "Offline nicht verf\xFCgbar",
         "offline.rejectedTitle": "Einige \xC4nderungen konnten nicht gespeichert werden",
         "offline.rejectedOk": "OK",
+        "offline.label.packed": "{name} \u2013 {list}: gepackt",
+        "offline.label.unpacked": "{name} \u2013 {list}: nicht gepackt",
         "common.close": "Schlie\xDFen"
       };
       messages = { de, en };
@@ -1498,9 +1502,11 @@
     const { connection } = useOffline();
     const onlineOnly = useOnlineOnly();
     const overlay = {};
-    for (const edit of offline.overlay("setPacked")) {
-      const input = edit.input;
-      if (input.tripId === tripId) overlay[input.itemId] = input.packed;
+    if (loaded?.canTick) {
+      for (const edit of offline.overlay("setPacked")) {
+        const input = edit.input;
+        if (input.tripId === tripId) overlay[input.itemId] = input.packed;
+      }
     }
     const progress = progressOf(loaded, overlay);
     const packedCount = progress?.packed ?? -1;
@@ -1543,7 +1549,7 @@
         key: packedKey(tripId, itemId),
         op: "setPacked",
         input: { tripId, itemId, packed },
-        label: entry?.name ?? itemId
+        label: t3(packed ? "offline.label.packed" : "offline.label.unpacked", { name: entry?.name ?? itemId, list: loaded?.list?.name ?? "" })
       });
     };
     const dismissUndo = () => {
