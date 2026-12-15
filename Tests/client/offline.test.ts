@@ -323,6 +323,93 @@ describe('offline queue', () => {
     expect(store.state().hint).toBeNull();
   });
 
+  it('stops probing when a flush empties the queue after an offline event', async () => {
+    vi.useFakeTimers();
+    let release: (r: SendResult) => void = () => {};
+    const probe = vi.fn(async () => false);
+    const store = make(() => new Promise((resolve) => (release = resolve)), probe);
+    store.enqueue(edit('a'));
+    await vi.advanceTimersByTimeAsync(0);
+    window.dispatchEvent(new Event('offline'));
+    release('ok');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.state().connection).toBe('online');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('starts offline when the browser says so', () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const store = make(async () => 'ok');
+    expect(store.state().connection).toBe('offline');
+    onLine.mockRestore();
+  });
+
+  it('probes at once when the document becomes visible while offline', async () => {
+    const probe = vi.fn(async () => true);
+    const store = make(async () => 'ok', probe);
+    store.markOffline();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(store.state().connection).toBe('online');
+  });
+
+  it('does not probe on visibilitychange while online', async () => {
+    const probe = vi.fn(async () => true);
+    make(async () => 'ok', probe);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('keeps sent edits drawn when a view reloads while flushing', async () => {
+    let release: (r: SendResult) => void = () => {};
+    const store = make(() => new Promise((resolve) => (release = resolve)));
+    store.markOffline();
+    store.enqueue(edit('a', { v: 1 }));
+    store.enqueue(edit('b', { v: 2 }));
+    store.markOnline();
+    await flushPromises();
+    release('ok');
+    await flushPromises();
+    expect(store.state().connection).toBe('flushing');
+    store.settle();
+    expect(store.overlay().map((e) => e.key)).toEqual(['a', 'b']);
+    release('ok');
+    await flushPromises();
+    store.settle();
+    expect(store.overlay()).toEqual([]);
+  });
+
+  it('lists a refusal once when restore lands during its send', async () => {
+    let release: (r: SendResult) => void = () => {};
+    const send = vi.fn(() => new Promise<SendResult>((resolve) => (release = resolve)));
+    const store = make(send);
+    store.enqueue(edit('a', { v: 1 }));
+    await flushPromises();
+    session.get.mockResolvedValue([edit('a', { v: 1 })]);
+    await store.restore();
+    release('rejected');
+    await flushPromises();
+    expect(store.state().rejected).toEqual(['a']);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not resend a stored edit that was sent before restore answered', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => 'ok');
+    let answer: (v: unknown) => void = () => {};
+    session.get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const store = make(send);
+    const restoring = store.restore();
+    store.enqueue(edit('a', { v: 1 }));
+    await flushPromises();
+    answer([edit('a', { v: 1 })]);
+    await restoring;
+    await flushPromises();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('notifies subscribers', () => {
     const store = make(async () => 'ok');
     const listener = vi.fn();
