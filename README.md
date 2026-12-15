@@ -16,6 +16,16 @@ All data is read from and written to Gear Closet through the plugin's declared d
 
 The Gear tab of a trip on TREK 5.3.0 with Gear Closet installed: the member sidebar with each member's packing progress, and the pack view of the assigned list grouped by category, with ticked items, worn items and weight and price totals.
 
+## Offline
+
+Ticking your own items keeps working when the connection drops, for example on a hut without reception. A tick shows at once and counts in the progress. The docked bar says "Offline – n changes waiting". Once the connection is back, the ticks are sent on their own. A tick the server refuses (the list was revoked) is dropped and named in a dialog. Members and lists already loaded stay visible offline. Changing the assigned list needs a connection.
+
+Limits, set by how TREK hosts plugins:
+
+- TREK has to be open with the Gear tab loaded before the connection drops. A plugin cannot start offline.
+- Waiting ticks live in the TREK tab and are lost when TREK is closed before the connection returns.
+- Stay on the Gear tab while offline: switching to another trip tab removes the plugin, and TREK needs the connection to show it again. Ticks still waiting are kept for the TREK tab and sent once the Gear tab is open again with a connection. Only a handful fit there (TREK allows 1 KB per plugin value); with more, the bar adds "not kept if TREK is closed" and they live in the open view only.
+
 ## Permissions
 
 This plugin declares no permissions. It reaches data only through its declared dependency `trek-packlist`, and it makes no outbound network requests.
